@@ -39,7 +39,9 @@ class MainActivity : Activity() {
         }
         check("Otomatik headroom", "auto")
         check("Sınırlayıcı (limiter)", "limiter")
-        button("Sıfırla") {
+        cycle("Sınırlayıcı tavanı", "ceiling", Dynamics.CEILINGS)
+        cycle("Kompresör", "comp", Dynamics.LEVELS)
+        button("EQ sıfırla") {
             prefs.edit().remove("gains").remove("preamp").apply()
             build()
             update()
@@ -63,6 +65,20 @@ class MainActivity : Activity() {
             text = name
             setOnClickListener { action() }
         })
+    }
+
+    // Her dokunuşta bir sonraki seçeneğe geçer
+    private fun cycle(name: String, key: String, options: List<String>) {
+        val b = Button(this)
+        fun current() = prefs.getInt(key, 0).coerceIn(0, options.size - 1)
+        b.text = "$name: ${options[current()]}"
+        b.setOnClickListener {
+            val next = (current() + 1) % options.size
+            prefs.edit().putInt(key, next).apply()
+            b.text = "$name: ${options[next]}"
+            update()
+        }
+        root.addView(b)
     }
 
     private fun check(name: String, key: String) {

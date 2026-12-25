@@ -49,8 +49,15 @@ class DspService : Service() {
             fx.setPreEqBandAllChannelsTo(i,
                 DynamicsProcessing.EqBand(true, EqMath.cutoff(i), gains[i].toFloat()))
         }
+        val c = Dynamics.comp(p.getInt("comp", 0))
+        for (i in Dynamics.CUTOFFS.indices) {
+            fx.setMbcBandAllChannelsTo(i, DynamicsProcessing.MbcBand(
+                c.on, Dynamics.CUTOFFS[i], Dynamics.ATTACK[i], Dynamics.RELEASE[i],
+                c.ratio, c.threshold, 6f, -90f, 1f, 0f, c.makeup))
+        }
         fx.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(
-            true, p.getBoolean("limiter", true), 0, 1f, 60f, 10f, -1f, 0f))
+            true, p.getBoolean("limiter", true), 0, 1f, 60f, 10f,
+            Dynamics.ceiling(p.getInt("ceiling", 0)), 0f))
         fx.enabled = true
     }
 
@@ -58,7 +65,7 @@ class DspService : Service() {
     private fun create(): DynamicsProcessing {
         val config = DynamicsProcessing.Config.Builder(
             DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-            2, true, EqMath.CENTERS.size, false, 0, false, 0, true
+            2, true, EqMath.CENTERS.size, true, Dynamics.CUTOFFS.size, false, 0, true
         )
             // Uzun çerçeve: daha iyi bas çözünürlüğü, biraz daha fazla gecikme
             .setPreferredFrameDuration(43f)
