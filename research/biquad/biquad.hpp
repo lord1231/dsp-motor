@@ -69,7 +69,7 @@ public:
     Status setNormalizedCoefficients(const coefficient_type& c,
                                      T epsilon = defaultEpsilon()) noexcept {
         if (!allFinite(c.b0, c.b1, c.b2, c.a1, c.a2) ||
-            !std::isfinite(epsilon) || epsilon < T(0)) {
+            !std::isfinite(epsilon) || epsilon < T(0) || epsilon >= T(1)) {
             return lastStatus_ = Status::InvalidArgument;
         }
         if (!stable(c.a1, c.a2, epsilon)) {
