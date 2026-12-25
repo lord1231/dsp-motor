@@ -1,0 +1,94 @@
+// SONIC EQ DSP cekirdegi (C++17). process() icinde bellek ayirmaz.
+// Her ses kanali icin ayri nesne kullanilir.
+#pragma once
+#include <cmath>
+#include <cstddef>
+#include <vector>
+
+namespace sonic {
+
+constexpr double kPi = 3.14159265358979323846;
+enum class Type { LowPass, HighPass, AllPass, Peak };
+
+class Biquad {
+public:
+    void set(Type t, double fs, double f, double q = 0.70710678118655, double db = 0) {
+        const double w = 2 * kPi * f / fs, c = std::cos(w), al = std::sin(w) / (2 * q);
+        const double A = std::pow(10.0, db / 40);
+        double n0, n1, n2, d0 = 1 + al, d1 = -2 * c, d2 = 1 - al;
+        switch (t) {
+            case Type::LowPass:  n0 = n2 = (1 - c) / 2; n1 = 1 - c; break;
+            case Type::HighPass: n0 = n2 = (1 + c) / 2; n1 = -(1 + c); break;
+            case Type::AllPass:  n0 = 1 - al; n1 = -2 * c; n2 = 1 + al; break;
+            default:             n0 = 1 + al * A; n1 = -2 * c; n2 = 1 - al * A;
+                                 d0 = 1 + al / A; d2 = 1 - al / A; break;
+        }
+        b0 = n0 / d0; b1 = n1 / d0; b2 = n2 / d0; a1 = d1 / d0; a2 = d2 / d0;
+    }
+    double process(double x) {
+        const double y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        return y;
+    }
+private:
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+};
+
+// Linkwitz-Riley 24 dB/okt: iki Butterworth arka arkaya
+class LR4 {
+public:
+    void set(Type t, double fs, double f) { a.set(t, fs, f); b.set(t, fs, f); }
+    double process(double x) { return b.process(a.process(x)); }
+private:
+    Biquad a, b;
+};
+
+// Kesirli gecikme (dogrusal ara deger; tizde hafif kayip yapar)
+class Delay {
+public:
+    explicit Delay(size_t max = 4096) : buf(max, 0.0) {}
+    void set(double samples) {
+        d = samples < 0 ? 0 : samples;
+        if (d > buf.size() - 2) d = static_cast<double>(buf.size() - 2);
+    }
+    double process(double x) {
+        const size_t n = buf.size(), i = static_cast<size_t>(d);
+        const double f = d - i;
+        buf[pos] = x;
+        const double y = (1 - f) * buf[(pos + n - i) % n] + f * buf[(pos + n - i - 1) % n];
+        pos = (pos + 1) % n;
+        return y;
+    }
+private:
+    std::vector<double> buf;
+    size_t pos = 0;
+    double d = 0;
+};
+
+struct Band {
+    double gain = 1;
+    bool invert = false;
+    Delay delay;
+    double process(double x) { return delay.process(x) * (invert ? -gain : gain); }
+};
+
+// 3 yollu crossover: sub / midbass / ust
+class Crossover3 {
+public:
+    Band sub, mid, high;
+    void set(double fs, double f1, double f2) {
+        lp1.set(Type::LowPass, fs, f1); hp1.set(Type::HighPass, fs, f1);
+        lp2.set(Type::LowPass, fs, f2); hp2.set(Type::HighPass, fs, f2);
+        comp.set(Type::AllPass, fs, f2);  // sub yolunun faz telafisi
+    }
+    double process(double x) {
+        const double low = comp.process(lp1.process(x)), rest = hp1.process(x);
+        return sub.process(low) + mid.process(lp2.process(rest)) + high.process(hp2.process(rest));
+    }
+private:
+    LR4 lp1, hp1, lp2, hp2;
+    Biquad comp;
+};
+
+}  // namespace sonic
