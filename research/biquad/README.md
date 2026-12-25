@@ -25,6 +25,7 @@ The default margin is 16 machine epsilons for the selected floating-point type. 
 ## Processing
 - \`Biquad<T>\` supports \`float\`, \`double\`, and \`long double\`.
 - DF2T state is held in the selected type.
+- The original `dsp::Biquad` API remains available through a compatibility adapter that retains double-precision coefficients/state and float PCM buffers.
 - Finite-value guarding is enabled by default and can be disabled with \`setFiniteGuard(false)\`.
 - With guarding enabled, non-finite input/output/state resets the section and returns zero for that sample.
 - \`processBlock\` supports exact in-place operation. Partial overlap is unsupported.
