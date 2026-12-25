@@ -49,11 +49,27 @@ class MainActivity : Activity() {
         slider("Preamp", prefs.getInt("preamp", 0)) {
             prefs.edit().putInt("preamp", it).apply()
         }
+
+        // Eight display groups organize the existing 33 sliders.
+        // Gain storage and DSP band indices remain unchanged.
         val gains = EqMath.decode(prefs.getString("gains", null))
-        EqMath.CENTERS.forEachIndexed { i, f ->
-            slider("$f Hz", gains[i]) {
-                gains[i] = it
-                prefs.edit().putString("gains", EqMath.encode(gains)).apply()
+        EqFrequencyRegions.ALL.forEach { region ->
+            root.addView(TextView(this).apply {
+                text = "${region.name}  •  ${region.rangeLabel}"
+                textSize = 20f
+                setPadding(0, 28, 0, 4)
+            })
+            root.addView(TextView(this).apply {
+                text = region.character
+                textSize = 14f
+                setPadding(0, 0, 0, 8)
+            })
+            region.bandIndices().forEach { i ->
+                val frequency = EqMath.CENTERS[i]
+                slider("${frequency} Hz", gains[i]) {
+                    gains[i] = it
+                    prefs.edit().putString("gains", EqMath.encode(gains)).apply()
+                }
             }
         }
         setContentView(ScrollView(this).apply { addView(root) })
