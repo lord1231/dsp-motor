@@ -14,45 +14,68 @@ class DspService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val channel = NotificationChannel("dsp", "DSP", NotificationManager.IMPORTANCE_LOW)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val open = PendingIntent.getActivity(this, 0,
+            Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, 1,
+            Intent(this, DspService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         startForeground(1, Notification.Builder(this, "dsp")
             .setContentTitle("DSP Motor çalışıyor")
             .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "Durdur", stop).build())
             .build())
-        try {
-            val fx = dsp ?: create().also { dsp = it }
-            val gains = intent?.getFloatArrayExtra("gains") ?: FloatArray(FREQS.size)
-            FREQS.forEachIndexed { i, f ->
-                fx.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, f, gains[i]))
-            }
-            fx.enabled = true
-        } catch (e: RuntimeException) {
-            Toast.makeText(this, "Bu cihaz genel ses efektini desteklemiyor", Toast.LENGTH_LONG).show()
+        if (intent?.action == STOP) {
             stopSelf()
+            return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        return try {
+            apply()
+            active = true
+            START_STICKY
+        } catch (e: RuntimeException) {
+            Toast.makeText(this, "Ses efekti kurulamadı: ${e.message}", Toast.LENGTH_LONG).show()
+            stopSelf()
+            START_NOT_STICKY
+        }
     }
 
-    // Oturum 0 = genel ses çıkışı. Eski (deprecated) bir yöntemdir, her cihazda çalışmaz.
+    private fun apply() {
+        val p = getSharedPreferences("eq", MODE_PRIVATE)
+        val gains = EqMath.decode(p.getString("gains", null))
+        val fx = dsp ?: create().also { dsp = it }
+        fx.setInputGainAllChannelsTo(EqMath.inputGain(
+            p.getInt("preamp", 0), gains, p.getBoolean("auto", true)))
+        for (i in gains.indices) {
+            fx.setPreEqBandAllChannelsTo(i,
+                DynamicsProcessing.EqBand(true, EqMath.cutoff(i), gains[i].toFloat()))
+        }
+        fx.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(
+            true, p.getBoolean("limiter", true), 0, 1f, 60f, 10f, -1f, 0f))
+        fx.enabled = true
+    }
+
+    // Oturum 0 = genel ses çıkışı (eski yöntem).
     private fun create(): DynamicsProcessing {
         val config = DynamicsProcessing.Config.Builder(
             DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-            2, true, FREQS.size, false, 0, false, 0, true
-        ).build()
-        val fx = DynamicsProcessing(0, 0, config)
-        // Sınırlayıcı: yükseltmelerde patlamayı azaltır
-        fx.setLimiterAllChannelsTo(
-            DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -2f, 0f))
-        return fx
+            2, true, EqMath.CENTERS.size, false, 0, false, 0, true
+        )
+            // Uzun çerçeve: daha iyi bas çözünürlüğü, biraz daha fazla gecikme
+            .setPreferredFrameDuration(43f)
+            .build()
+        return DynamicsProcessing(0, 0, config)
     }
 
     override fun onDestroy() {
         dsp?.release()
         dsp = null
+        active = false
         super.onDestroy()
     }
 
     companion object {
-        // Her değer, bandın üst kesim frekansıdır (Hz)
-        val FREQS = floatArrayOf(100f, 400f, 1500f, 6000f, 20000f)
+        const val STOP = "com.ornek.dsp.STOP"
+        var active = false
+            private set
     }
 }

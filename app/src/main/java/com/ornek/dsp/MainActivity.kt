@@ -2,53 +2,114 @@ package com.ornek.dsp
 
 import android.app.Activity
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
 import android.widget.*
 
 class MainActivity : Activity() {
-    private val gains = FloatArray(DspService.FREQS.size)
-    private var running = false
+    private lateinit var prefs: SharedPreferences
+    private lateinit var status: TextView
+    private lateinit var root: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        prefs = getSharedPreferences("eq", MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33)
             requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+        build()
+    }
 
-        val root = LinearLayout(this).apply {
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
+
+    private fun build() {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 120, 48, 48)
+            setPadding(48, 96, 48, 96)
         }
-        listOf("Bas", "Alt orta", "Orta", "Üst orta", "Tiz").forEachIndexed { i, name ->
-            val label = TextView(this).apply { text = "$name: 0 dB" }
-            val bar = SeekBar(this).apply { max = 24; progress = 12 }
-            bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar, p: Int, user: Boolean) {
-                    gains[i] = (p - 12).toFloat()
-                    label.text = "$name: ${p - 12} dB"
-                    if (running) send()
-                }
-                override fun onStartTrackingTouch(s: SeekBar) {}
-                override fun onStopTrackingTouch(s: SeekBar) {}
-            })
-            root.addView(label)
-            root.addView(bar)
+        status = TextView(this).apply { textSize = 18f }
+        root.addView(status)
+        button("Başlat") { send() }
+        button("Durdur") {
+            stopService(Intent(this, DspService::class.java))
+            later()
         }
+        check("Otomatik headroom", "auto")
+        check("Sınırlayıcı (limiter)", "limiter")
+        button("Sıfırla") {
+            prefs.edit().remove("gains").remove("preamp").apply()
+            build()
+            update()
+        }
+        slider("Preamp", prefs.getInt("preamp", 0)) {
+            prefs.edit().putInt("preamp", it).apply()
+        }
+        val gains = EqMath.decode(prefs.getString("gains", null))
+        EqMath.CENTERS.forEachIndexed { i, f ->
+            slider("$f Hz", gains[i]) {
+                gains[i] = it
+                prefs.edit().putString("gains", EqMath.encode(gains)).apply()
+            }
+        }
+        setContentView(ScrollView(this).apply { addView(root) })
+        refresh()
+    }
+
+    private fun button(name: String, action: () -> Unit) {
         root.addView(Button(this).apply {
-            text = "Başlat"
-            setOnClickListener { running = true; send() }
+            text = name
+            setOnClickListener { action() }
         })
-        root.addView(Button(this).apply {
-            text = "Durdur"
-            setOnClickListener {
-                running = false
-                stopService(Intent(this@MainActivity, DspService::class.java))
+    }
+
+    private fun check(name: String, key: String) {
+        root.addView(CheckBox(this).apply {
+            text = name
+            isChecked = prefs.getBoolean(key, true)
+            setOnCheckedChangeListener { _, on ->
+                prefs.edit().putBoolean(key, on).apply()
+                update()
             }
         })
-        setContentView(root)
+    }
+
+    private fun slider(name: String, start: Int, save: (Int) -> Unit) {
+        val label = TextView(this).apply { text = "$name: $start dB" }
+        val bar = SeekBar(this).apply {
+            max = EqMath.LIMIT * 2
+            progress = start + EqMath.LIMIT
+        }
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, p: Int, user: Boolean) {
+                val db = p - EqMath.LIMIT
+                label.text = "$name: $db dB"
+                save(db)
+                update()
+            }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        root.addView(label)
+        root.addView(bar)
+    }
+
+    private fun update() {
+        if (DspService.active) send()
     }
 
     private fun send() {
-        startForegroundService(Intent(this, DspService::class.java).putExtra("gains", gains))
+        startForegroundService(Intent(this, DspService::class.java))
+        later()
+    }
+
+    private fun later() {
+        status.postDelayed({ refresh() }, 400)
+    }
+
+    private fun refresh() {
+        status.text = if (DspService.active) "Durum: AÇIK" else "Durum: KAPALI"
     }
 }
