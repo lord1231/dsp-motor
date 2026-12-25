@@ -176,10 +176,14 @@ public:
     }
 
 private:
-    static bool allFinite(T v0, T v1, T v2, T v3, T v4, T v5) noexcept {
+    static bool allFinite(T v0, T v1, T v2, T v3, T v4) noexcept {
         return std::isfinite(v0) && std::isfinite(v1) &&
                std::isfinite(v2) && std::isfinite(v3) &&
-               std::isfinite(v4) && std::isfinite(v5);
+               std::isfinite(v4);
+    }
+
+    static bool allFinite(T v0, T v1, T v2, T v3, T v4, T v5) noexcept {
+        return allFinite(v0, v1, v2, v3, v4) && std::isfinite(v5);
     }
 
     static bool stable(T a1, T a2, T epsilon) noexcept {
