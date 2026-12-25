@@ -1,40 +1,56 @@
-# Biquad Filter — Stage 1 Implementation Notes
+# Biquad Filter — Stage 1
 
 ## Scope
-This directory contains an isolated C++17 second-order IIR section using Direct Form II Transposed (DF2T). It is research code and is not connected to the Android audio path.
+Portable, header-only C++17 second-order IIR section using Direct Form II Transposed (DF2T). This remains isolated research/DSP-core code and is not connected to the Android application or live PCM path.
 
 ## Files
-- `biquad.hpp`: fixed-size, header-only processing section.
-- `test_biquad.cpp`: standalone test executable; no external test framework.
+- \`biquad.hpp\`: coefficient models, single-channel filter, fixed-count multichannel filter.
+- \`test_biquad.cpp\`: standalone test executable without an external test framework.
 
-## Coefficient convention
-Coefficients are expected to be normalized:
-`H(z) = (b0 + b1 z^-1 + b2 z^-2) / (1 + a1 z^-1 + a2 z^-2)`.
-Coefficient design (RBJ cookbook) is intentionally separate from this processing class.
+## Coefficient conventions
+Normalized coefficients represent:
+
+\`H(z) = (b0 + b1 z^-1 + b2 z^-2) / (1 + a1 z^-1 + a2 z^-2)\`
+
+\`RawCoefficients<T>\` stores \`b0,b1,b2,a0,a1,a2\`; raw coefficients are divided by \`a0\` after checking that it is finite and non-zero. \`Coefficients<T>\` stores normalized \`b0,b1,b2,a1,a2\`.
 
 ## Stability
-The implementation accepts coefficients only when all strict second-order Jury inequalities hold:
-- `abs(a2) < 1`
-- `1 + a1 + a2 > 0`
-- `1 - a1 + a2 > 0`
+The denominator is accepted only when the strict second-order Jury conditions hold with the requested numerical margin:
+- \`abs(a2) < 1 - epsilon\`
+- \`1 + a1 + a2 > epsilon\`
+- \`1 - a1 + a2 > epsilon\`
 
-## Real-time properties and constraints
-- No dynamic allocation or locking in `process()` or `processBlock()`.
-- Exact in-place block processing is supported.
-- Partially overlapping input/output ranges are unsupported.
-- A filter instance is stateful and must not be processed concurrently.
-- Coefficient updates must be transferred to the audio thread using a separately designed safe handoff mechanism; this class does not provide cross-thread synchronization.
-- Non-finite input or non-finite internal/output values reset the section and return silence for that sample.
+The default margin is 16 machine epsilons for the selected floating-point type. The absolute-value condition is important; checking only \`1-a2\` is insufficient.
+
+## Processing
+- \`Biquad<T>\` supports \`float\`, \`double\`, and \`long double\`.
+- DF2T state is held in the selected type.
+- Finite-value guarding is enabled by default and can be disabled with \`setFiniteGuard(false)\`.
+- With guarding enabled, non-finite input/output/state resets the section and returns zero for that sample.
+- \`processBlock\` supports exact in-place operation. Partial overlap is unsupported.
+- \`MultiChannelBiquad<T, N>\` maintains independent per-channel states and supports interleaved and planar buffers.
+- No allocation, locks, or exceptions are used in the processing path.
+- Instances are not thread-safe. A filter instance must be owned by one processing thread; coefficient changes must be handed off by an upper layer.
+
+## Frequency response
+\`magnitudeAt(omega)\` and \`phaseAt(omega)\` use angular frequency in radians/sample, where \`omega\` is in [0, pi]. \`dcGain()\` and \`nyquistGain()\` provide the endpoint gains.
 
 ## Build and run
 From this directory:
-```sh
+
+\`\`\`sh
 c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic test_biquad.cpp -o test_biquad
 ./test_biquad
-```
+\`\`\`
+
+For stricter diagnostics:
+
+\`\`\`sh
+c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wshadow test_biquad.cpp -o test_biquad
+\`\`\`
 
 ## Verification status
-The source files have been added to a feature branch. No compiler/test result is claimed by this document. The tests must be built and executed in a C++17 environment, and Android/ARM64 performance must be measured on target hardware before production approval.
+This branch contains source and tests only. Do not treat the stage as runtime-verified until the test executable has been built and run in the target environment. No Android NDK or ARM64 performance result is claimed here.
 
 ## Integration boundary
-This code is not wired into `MainActivity`, `DspService`, JNI, the Android manifest, Gradle, or the APK. No existing repository file is modified by this change.
+No Android UI, service, JNI, manifest, Gradle, APK, or live audio routing files are changed. RBJ coefficient design remains a separate subsequent stage.
