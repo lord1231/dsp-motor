@@ -1,4 +1,4 @@
-#include "../main/cpp/eq_algorithms.h"
+#include "eq_algorithms.h"
 #include <cassert>
 #include <cmath>
 #include <complex>
