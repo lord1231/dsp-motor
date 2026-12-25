@@ -17,6 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile C++17 DSP tests
-        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror app/src/test/cpp/eq_algorithms_test.cpp -o eq_algorithms_test
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -I app/src/main/cpp app/src/test/cpp/eq_algorithms_test.cpp -o eq_algorithms_test
       - name: Run DSP tests
         run: ./eq_algorithms_test
