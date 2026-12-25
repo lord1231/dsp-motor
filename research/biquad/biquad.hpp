@@ -325,7 +325,42 @@ private:
 } // namespace biquad
 } // namespace dsp_motor
 
-// Backward-compatible name used by the original Stage 1 prototype.
+// Backward-compatible adapter for the original non-template API.
+// It retains double-precision coefficients/states and float PCM buffers.
 namespace dsp {
-using Biquad = dsp_motor::biquad::Biquad<float>;
+class Biquad final {
+public:
+    Biquad() noexcept = default;
+
+    bool setCoefficients(double b0, double b1, double b2,
+                         double a1, double a2) noexcept {
+        return implementation_.setCoefficients(b0, b1, b2, a1, a2);
+    }
+
+    float process(float input) noexcept {
+        return static_cast<float>(
+            implementation_.processSample(static_cast<double>(input)));
+    }
+
+    void processBlock(const float* input, float* output,
+                      std::size_t samples) noexcept {
+        if (input == nullptr || output == nullptr) {
+            return;
+        }
+        for (std::size_t i = 0; i < samples; ++i) {
+            output[i] = process(input[i]);
+        }
+    }
+
+    void reset() noexcept { implementation_.reset(); }
+    bool isStable() const noexcept { return implementation_.isStable(); }
+    double b0() const noexcept { return implementation_.b0(); }
+    double b1() const noexcept { return implementation_.b1(); }
+    double b2() const noexcept { return implementation_.b2(); }
+    double a1() const noexcept { return implementation_.a1(); }
+    double a2() const noexcept { return implementation_.a2(); }
+
+private:
+    dsp_motor::biquad::Biquad<double> implementation_{};
+};
 }
