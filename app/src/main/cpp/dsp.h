@@ -12,7 +12,8 @@ enum class Type { LowPass, HighPass, AllPass, Peak };
 
 class Biquad {
 public:
-    void set(Type t, double fs, double f, double q = 0.70710678118655, double db = 0) {
+    bool set(Type t, double fs, double f, double q = 0.70710678118655, double db = 0) {
+        if (!(fs > 0 && f > 0 && f < fs / 2 && q > 0)) return false;  // eski katsayilar kalir
         const double w = 2 * kPi * f / fs, c = std::cos(w), al = std::sin(w) / (2 * q);
         const double A = std::pow(10.0, db / 40);
         double n0, n1, n2, d0 = 1 + al, d1 = -2 * c, d2 = 1 - al;
@@ -24,6 +25,7 @@ public:
                                  d0 = 1 + al / A; d2 = 1 - al / A; break;
         }
         b0 = n0 / d0; b1 = n1 / d0; b2 = n2 / d0; a1 = d1 / d0; a2 = d2 / d0;
+        return true;
     }
     double process(double x) {
         const double y = b0 * x + z1;
@@ -47,9 +49,9 @@ private:
 // Kesirli gecikme (dogrusal ara deger; tizde hafif kayip yapar)
 class Delay {
 public:
-    explicit Delay(size_t max = 4096) : buf(max, 0.0) {}
+    explicit Delay(size_t max = 4096) : buf(max < 2 ? 2 : max, 0.0) {}
     void set(double samples) {
-        d = samples < 0 ? 0 : samples;
+        d = samples > 0 ? samples : 0;  // NaN de 0 olur
         if (d > buf.size() - 2) d = static_cast<double>(buf.size() - 2);
     }
     double process(double x) {

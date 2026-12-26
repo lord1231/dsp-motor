@@ -30,7 +30,12 @@ class DspService : Service() {
         }
         return try {
             apply()
-            active = true
+            // Yalnızca efekt etkin ve kontrol bizdeyse AÇIK say
+            active = dsp?.let { it.hasControl() && it.enabled } == true
+            if (!active) {
+                Toast.makeText(this, "Ses efekti etkin değil. Başka bir ekolayzır açık olabilir.",
+                    Toast.LENGTH_LONG).show()
+            }
             START_STICKY
         } catch (e: RuntimeException) {
             Toast.makeText(this, "Ses efekti kurulamadı: ${e.message}", Toast.LENGTH_LONG).show()
@@ -70,7 +75,9 @@ class DspService : Service() {
             // Uzun çerçeve: daha iyi bas çözünürlüğü, biraz daha fazla gecikme
             .setPreferredFrameDuration(43f)
             .build()
-        return DynamicsProcessing(0, 0, config)
+        val fx = DynamicsProcessing(0, 0, config)
+        fx.setControlStatusListener { _, granted -> active = granted }
+        return fx
     }
 
     override fun onDestroy() {
