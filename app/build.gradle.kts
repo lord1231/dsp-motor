@@ -25,3 +25,14 @@ dependencies {
 tasks.configureEach {
     if (name == "assembleDebug") dependsOn("testDebugUnitTest")
 }
+
+// C++ çekirdek testleri de APK derlemesinden önce çalışsın (Windows'ta atlanır)
+val nativeTests = tasks.register<Exec>("nativeTests") {
+    onlyIf { !System.getProperty("os.name").startsWith("Windows") }
+    workingDir = file("src/main/cpp")
+    commandLine("sh", "-c",
+        "g++ -std=c++17 dsp_test.cpp -o /tmp/dsp_t && /tmp/dsp_t && g++ -std=c++17 fir_test.cpp -o /tmp/fir_t && /tmp/fir_t")
+}
+tasks.configureEach {
+    if (name == "assembleDebug") dependsOn(nativeTests)
+}
