@@ -1,0 +1,22 @@
+name: Premium Audio Phase Tests
+on:
+  push:
+    paths:
+      - 'app/src/main/cpp/premium_phase.h'
+      - 'app/src/test/cpp/premium_phase_test.cpp'
+      - '.github/workflows/premium-phase-tests.yml'
+  pull_request:
+    paths:
+      - 'app/src/main/cpp/premium_phase.h'
+      - 'app/src/test/cpp/premium_phase_test.cpp'
+      - '.github/workflows/premium-phase-tests.yml'
+  workflow_dispatch:
+jobs:
+  premium-phase-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile C++17 Premium Audio phase tests
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -I app/src/main/cpp app/src/test/cpp/premium_phase_test.cpp -o premium_phase_test
+      - name: Run Premium Audio phase tests
+        run: ./premium_phase_test
