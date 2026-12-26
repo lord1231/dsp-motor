@@ -66,8 +66,9 @@ int main() {
     assert(near(stage.rightBalanceGain(), 0.0f));
 
     // Smoothing moves a changed gain toward its target over successive frames.
+    assert(stage.configure(0.0f, 0.0f, 0.0f, 48000.0f));
+    stage.reset();  // start from 0 dB
     assert(stage.configure(6.0f, 0.0f, 0.0f, 48000.0f));
-    stage.reset();
     out = stage.process({0.25f, 0.25f});
     assert(out.left > 0.25f);
     assert(out.left < 0.25f * std::pow(10.0f, 6.0f / 20.0f));
