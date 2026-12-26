@@ -22,7 +22,7 @@ data class EqFrequencyRegion(
 
 object EqFrequencyRegions {
     val ALL = listOf(
-        EqFrequencyRegion("sub_bass", "Sub Bass", "20–60 Hz", "Derin bas", 20f, 60f, true),
+        EqFrequencyRegion("sub_bass", "Sub Bass", "12.5–60 Hz", "Derin bas", 12.5f, 60f, true),
         EqFrequencyRegion("bass", "Bass", "60–250 Hz", "Bas gövdesi", 60f, 250f),
         EqFrequencyRegion("low_mid", "Low Mid", "250–500 Hz", "Alt orta frekans", 250f, 500f),
         EqFrequencyRegion("midrange", "Midrange", "500 Hz–2 kHz", "Orta frekans", 500f, 2000f),
