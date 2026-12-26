@@ -12,6 +12,18 @@ android {
         versionCode = 2
         versionName = "2.0"
     }
+    // Sabit imza: anahtar depoda değil, GitHub Secrets'ta durur
+    signingConfigs {
+        getByName("debug") {
+            System.getenv("KEYSTORE_FILE")?.let {
+                storeFile = file(it)
+                storeType = "pkcs12"
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "dsp"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
