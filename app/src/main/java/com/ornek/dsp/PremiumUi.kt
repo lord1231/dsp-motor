@@ -191,13 +191,15 @@ class PremiumUi(
             val line = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
             pair.forEach { preset ->
                 val button = actionButton(preset.name.uppercase(), panel) {
-                    // Preserve the existing preset contract: only gains and preamp change.
-                    prefs.edit()
-                        .putString("gains", EqMath.encode(preset.gains))
-                        .putInt("preamp", preset.preamp)
-                        .apply()
-                    if (isServiceRunning()) onStart()
-                    render()
+                    // Keep the original preset validation and persistence contract.
+                    if (PresetState.isValid(preset)) {
+                        prefs.edit()
+                            .putString("gains", EqMath.encode(preset.gains))
+                            .putInt("preamp", preset.preamp)
+                            .apply()
+                        if (isServiceRunning()) onStart()
+                        render()
+                    }
                 }
                 val lp = LinearLayout.LayoutParams(0, dp(58), 1f)
                 lp.setMargins(dp(4), dp(4), dp(4), dp(4))
@@ -323,7 +325,7 @@ class PremiumUi(
         box.content()
     }
 
-    private fun rowTitle(left: String, right: String) {
+    private fun LinearLayout.rowTitle(left: String, right: String) {
         addView(LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -332,7 +334,7 @@ class PremiumUi(
         })
     }
 
-    private fun horizontalActions(first: View, second: View) {
+    private fun LinearLayout.horizontalActions(first: View, second: View) {
         addView(LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(first, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
