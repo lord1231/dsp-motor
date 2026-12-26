@@ -11,6 +11,7 @@ class MainActivity : Activity() {
     private lateinit var prefs: SharedPreferences
     private lateinit var status: TextView
     private lateinit var root: LinearLayout
+    private val presetButtons = mutableListOf<Pair<EqPreset, Button>>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,6 +38,7 @@ class MainActivity : Activity() {
             stopService(Intent(this, DspService::class.java))
             later()
         }
+        addPresetSelector()
         check("Otomatik headroom", "auto")
         check("Sınırlayıcı (limiter)", "limiter")
         cycle("Sınırlayıcı tavanı", "ceiling", Dynamics.CEILINGS)
@@ -65,8 +67,7 @@ class MainActivity : Activity() {
                 setPadding(0, 0, 0, 8)
             })
             region.bandIndices().forEach { i ->
-                val frequency = EqMath.CENTERS[i]
-                slider("${frequency} Hz", gains[i]) {
+                slider("${EqMath.CENTERS[i]} Hz", gains[i]) {
                     gains[i] = it
                     prefs.edit().putString("gains", EqMath.encode(gains)).apply()
                 }
@@ -74,6 +75,42 @@ class MainActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { addView(root) })
         refresh()
+    }
+
+    private fun addPresetSelector() {
+        root.addView(TextView(this).apply {
+            text = "Hazır EQ Presetleri"
+            textSize = 20f
+            setPadding(0, 28, 0, 4)
+        })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        presetButtons.clear()
+        EqPresets.ALL.forEach { preset ->
+            val b = Button(this)
+            b.setOnClickListener {
+                if (PresetState.isValid(preset)) {
+                    prefs.edit()
+                        .putString("gains", EqMath.encode(preset.gains))
+                        .putInt("preamp", preset.preamp)
+                        .apply()
+                    build()
+                    update()
+                }
+            }
+            presetButtons.add(preset to b)
+            row.addView(b)
+        }
+        root.addView(HorizontalScrollView(this).apply { addView(row) })
+        markPreset()
+    }
+
+    // Eşleşen preset işaretlenir; hiçbiri eşleşmiyorsa ayar "özel"dir
+    private fun markPreset() {
+        val active = EqPresets.detectCurrentPreset(
+            EqMath.decode(prefs.getString("gains", null)), prefs.getInt("preamp", 0))
+        presetButtons.forEach { (preset, b) ->
+            b.text = if (preset.id == active) "✓ ${preset.name}" else preset.name
+        }
     }
 
     private fun button(name: String, action: () -> Unit) {
@@ -119,6 +156,7 @@ class MainActivity : Activity() {
                 val db = p - EqMath.LIMIT
                 label.text = "$name: $db dB"
                 save(db)
+                markPreset()
                 update()
             }
             override fun onStartTrackingTouch(s: SeekBar) {}
