@@ -31,5 +31,7 @@ int main() {
     stereoWidth(l, r, 0);
     check("mono sol", l, 0.5, 1e-12);
     check("mono sag", r, 0.5, 1e-12);
+    check("gecersiz FIR boyu", linearPhaseLowPass(fs, 1000, 0).size(), 1, 0);
+    check("gecersiz frekans", linearPhaseLowPass(fs, 30000, 11).size(), 1, 0);
     puts("TUM TESTLER GECTI");
 }

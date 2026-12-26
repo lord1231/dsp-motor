@@ -30,6 +30,7 @@ private:
 // Pencerelenmis sinc alcak geciren (Blackman). n tek olmali; gecikme (n-1)/2 ornek.
 inline std::vector<double> linearPhaseLowPass(double fs, double f, size_t n) {
     const double pi = 3.14159265358979323846, mid = (n - 1) / 2.0;
+    if (n < 3 || n % 2 == 0 || !(fs > 0 && f > 0 && f < fs / 2)) return {1.0};  // gecersiz: etkisiz filtre
     std::vector<double> h(n);
     double sum = 0;
     for (size_t i = 0; i < n; i++) {
