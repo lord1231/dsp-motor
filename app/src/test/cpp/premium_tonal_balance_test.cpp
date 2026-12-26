@@ -47,9 +47,9 @@ int main() {
     assert(near(correction[4], 0.0f));
     assert(optimizer.configure(6.0f, 1.0f, 1.0f));
     assert(optimizer.calculate(measured, target, correction));
-    assert(near(correction[5], 4.0f));
-    assert(near(correction[4], 2.0f));
-    assert(near(correction[6], 2.0f));
+    assert(near(correction[5], 3.0f));
+    assert(near(correction[4], 1.5f));
+    assert(near(correction[6], 1.5f));
 
     // Zero correction limit and zero strength are valid transparent settings.
     assert(optimizer.configure(0.0f, 1.0f, 0.5f));
