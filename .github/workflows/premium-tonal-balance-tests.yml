@@ -1,0 +1,24 @@
+name: Premium Audio Tonal Balance Tests
+
+on:
+  push:
+    paths:
+      - 'app/src/main/cpp/premium_tonal_balance.h'
+      - 'app/src/test/cpp/premium_tonal_balance_test.cpp'
+      - '.github/workflows/premium-tonal-balance-tests.yml'
+  pull_request:
+    paths:
+      - 'app/src/main/cpp/premium_tonal_balance.h'
+      - 'app/src/test/cpp/premium_tonal_balance_test.cpp'
+      - '.github/workflows/premium-tonal-balance-tests.yml'
+  workflow_dispatch:
+
+jobs:
+  premium-tonal-balance-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile C++17 Premium Audio tonal balance tests
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -I app/src/main/cpp app/src/test/cpp/premium_tonal_balance_test.cpp -o premium_tonal_balance_test
+      - name: Run Premium Audio tonal balance tests
+        run: ./premium_tonal_balance_test
