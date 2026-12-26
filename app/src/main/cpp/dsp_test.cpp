@@ -31,5 +31,15 @@ int main() {
     check("kesirli gecikme y[3]", y[3], 0.5, 1e-9);
     Band b; b.invert = true;
     check("polarite", b.process(1), -1, 1e-9);
+    const double nan = std::nan(""), inf = INFINITY;
+    Biquad g;
+    for (double bad : {nan, inf, -inf, 1e9}) check("gecersiz db reddi", g.set(Type::Peak, FS, 1000, 1, bad), 0, 0);
+    check("sonsuz fs reddi", g.set(Type::LowPass, inf, 1000), 0, 0);
+    check("katsayi korunur", g.process(1), 1, 0);
+    LR4 l; check("LR4 hata bildirir", l.set(Type::LowPass, FS, 30000), 0, 0);
+    Crossover3 c; check("crossover gecerli", c.set(FS, 100, 2500), 1, 0);
+    check("ters frekans reddi", c.set(FS, 2500, 100), 0, 0);
+    check("ust sinir reddi", c.set(FS, 100, 30000), 0, 0);
+    check("onceki ayar korunur", gainDb(c, 100), 0, 0.05);
     puts("TUM TESTLER GECTI");
 }

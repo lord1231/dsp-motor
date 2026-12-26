@@ -3,6 +3,7 @@
 #pragma once
 #include <cmath>
 #include <cstddef>
+#include <initializer_list>
 #include <vector>
 
 namespace sonic {
@@ -13,7 +14,8 @@ enum class Type { LowPass, HighPass, AllPass, Peak };
 class Biquad {
 public:
     bool set(Type t, double fs, double f, double q = 0.70710678118655, double db = 0) {
-        if (!(fs > 0 && f > 0 && f < fs / 2 && q > 0)) return false;  // eski katsayilar kalir
+        if (!(std::isfinite(fs) && std::isfinite(q) && std::isfinite(db) && f > 0 && f < fs / 2 && q > 0))
+            return false;  // eski katsayilar kalir
         const double w = 2 * kPi * f / fs, c = std::cos(w), al = std::sin(w) / (2 * q);
         const double A = std::pow(10.0, db / 40);
         double n0, n1, n2, d0 = 1 + al, d1 = -2 * c, d2 = 1 - al;
@@ -24,6 +26,8 @@ public:
             default:             n0 = 1 + al * A; n1 = -2 * c; n2 = 1 - al * A;
                                  d0 = 1 + al / A; d2 = 1 - al / A; break;
         }
+        for (double v : {n0, n1, n2, d0, d1, d2})
+            if (!std::isfinite(v)) return false;  // asiri db tasmasi
         b0 = n0 / d0; b1 = n1 / d0; b2 = n2 / d0; a1 = d1 / d0; a2 = d2 / d0;
         return true;
     }
@@ -40,7 +44,7 @@ private:
 // Linkwitz-Riley 24 dB/okt: iki Butterworth arka arkaya
 class LR4 {
 public:
-    void set(Type t, double fs, double f) { a.set(t, fs, f); b.set(t, fs, f); }
+    bool set(Type t, double fs, double f) { return a.set(t, fs, f) && b.set(t, fs, f); }
     double process(double x) { return b.process(a.process(x)); }
 private:
     Biquad a, b;
@@ -79,10 +83,12 @@ struct Band {
 class Crossover3 {
 public:
     Band sub, mid, high;
-    void set(double fs, double f1, double f2) {
-        lp1.set(Type::LowPass, fs, f1); hp1.set(Type::HighPass, fs, f1);
-        lp2.set(Type::LowPass, fs, f2); hp2.set(Type::HighPass, fs, f2);
-        comp.set(Type::AllPass, fs, f2);  // sub yolunun faz telafisi
+    // false: ayar gecersiz, onceki filtreler degismeden kalir
+    bool set(double fs, double f1, double f2) {
+        if (!(std::isfinite(fs) && f1 > 0 && f1 < f2 && f2 < fs / 2)) return false;
+        return lp1.set(Type::LowPass, fs, f1) && hp1.set(Type::HighPass, fs, f1) &&
+               lp2.set(Type::LowPass, fs, f2) && hp2.set(Type::HighPass, fs, f2) &&
+               comp.set(Type::AllPass, fs, f2);  // sub yolunun faz telafisi
     }
     double process(double x) {
         const double low = comp.process(lp1.process(x)), rest = hp1.process(x);
