@@ -34,11 +34,11 @@ object EqPresets {
     val ALL: List<EqPreset> = listOf(
         preset("flat", "Flat", "Referans düz yanıt; bütün bantlar 0 dB.",
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 
         preset("natural", "Natural", "Hafif ve dengeli ton düzenlemesi.",
             0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0),
+            0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0),
 
         preset("bass_boost", "Bass Boost", "Kontrollü bas vurgusu ve dengeli üst frekanslar.",
             0, 1, 2, 3, 3, 4, 4, 4, 3, 3, 2, 2, 1, 1, 0, 0, -1,
@@ -46,7 +46,7 @@ object EqPresets {
 
         preset("deep_bass", "Deep Bass", "Alt bas bölgesine odaklanan profil.",
             1, 2, 3, 4, 4, 4, 3, 2, 1, 0, -1, -1, -1, -1, -1, -1, 0,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 
         preset("vocal", "Vocal", "Vokal gövdesi ve belirginliğini öne çıkarır.",
             -2, -2, -2, -2, -2, -2, -2, -1, -1, 0, 0, 0, 1, 1, 1, 1, 2,
