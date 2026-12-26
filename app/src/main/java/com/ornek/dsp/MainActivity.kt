@@ -37,6 +37,9 @@ class MainActivity : Activity() {
             stopService(Intent(this, DspService::class.java))
             later()
         }
+
+        addPresetSelector()
+
         check("Otomatik headroom", "auto")
         check("Sınırlayıcı (limiter)", "limiter")
         cycle("Sınırlayıcı tavanı", "ceiling", Dynamics.CEILINGS)
@@ -48,6 +51,7 @@ class MainActivity : Activity() {
         }
         slider("Preamp", prefs.getInt("preamp", 0)) {
             prefs.edit().putInt("preamp", it).apply()
+            update()
         }
 
         // Eight display groups organize the existing 33 sliders.
@@ -69,11 +73,53 @@ class MainActivity : Activity() {
                 slider("${frequency} Hz", gains[i]) {
                     gains[i] = it
                     prefs.edit().putString("gains", EqMath.encode(gains)).apply()
+                    update()
                 }
             }
         }
         setContentView(ScrollView(this).apply { addView(root) })
         refresh()
+    }
+
+    private fun addPresetSelector() {
+        root.addView(TextView(this).apply {
+            text = "Hazır EQ Presetleri"
+            textSize = 20f
+            setPadding(0, 28, 0, 4)
+        })
+
+        val currentGains = EqMath.decode(prefs.getString("gains", null))
+        val currentPreamp = prefs.getInt("preamp", 0)
+        val currentPresetId = EqPresets.detectCurrentPreset(currentGains, currentPreamp)
+
+        val horizontalScroll = HorizontalScrollView(this).apply {
+            setPadding(0, 0, 0, 16)
+        }
+        val hLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        EqPresets.ALL.forEach { preset ->
+            hLayout.addView(Button(this).apply {
+                val isActive = preset.id == currentPresetId
+                text = if (isActive) "✓ ${preset.name}" else preset.name
+                textSize = 14f
+                setPadding(24, 20, 24, 20)
+
+                setOnClickListener {
+                    prefs.edit()
+                        .putString("gains", EqMath.encode(preset.gains))
+                        .putInt("preamp", preset.preamp)
+                        .apply()
+
+                    build()
+                    update()
+                }
+            })
+        }
+
+        horizontalScroll.addView(hLayout)
+        root.addView(horizontalScroll)
     }
 
     private fun button(name: String, action: () -> Unit) {
