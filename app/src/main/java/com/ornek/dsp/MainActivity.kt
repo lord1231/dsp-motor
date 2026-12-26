@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
 
 class MainActivity : Activity() {
     private lateinit var prefs: SharedPreferences
@@ -27,7 +29,14 @@ class MainActivity : Activity() {
                 stopService(Intent(this, DspService::class.java))
             }
         )
-        setContentView(premiumUi.create())
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        val extras = Button(this)
+        extras.text = "Ek özellikler"
+        extras.setOnClickListener { startActivity(Intent(this, ExtrasActivity::class.java)) }
+        root.addView(extras)
+        root.addView(premiumUi.create(), LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
     }
 
     override fun onResume() {

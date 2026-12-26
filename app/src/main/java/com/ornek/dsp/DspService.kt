@@ -2,12 +2,20 @@ package com.ornek.dsp
 
 import android.app.*
 import android.content.Intent
+import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.Virtualizer
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.widget.Toast
 
 class DspService : Service() {
     private var dsp: DynamicsProcessing? = null
+    private var bass: BassBoost? = null
+    private var virt: Virtualizer? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val sleep = Runnable { stopSelf() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -27,6 +35,11 @@ class DspService : Service() {
         if (intent?.action == STOP) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        if (intent?.hasExtra("sleep") == true) {
+            handler.removeCallbacks(sleep)
+            val minutes = intent.getIntExtra("sleep", 0)
+            if (minutes > 0) handler.postDelayed(sleep, minutes * 60_000L)
         }
         return try {
             apply()
@@ -48,8 +61,10 @@ class DspService : Service() {
         val p = getSharedPreferences("eq", MODE_PRIVATE)
         val gains = EqMath.decode(p.getString("gains", null))
         val fx = dsp ?: create().also { dsp = it }
-        fx.setInputGainAllChannelsTo(EqMath.inputGain(
-            p.getInt("preamp", 0), gains, p.getBoolean("auto", true)))
+        val input = EqMath.inputGain(p.getInt("preamp", 0), gains, p.getBoolean("auto", true))
+        val (left, right) = Extras.balance(p.getInt("balance", 0))
+        fx.setInputGainbyChannel(0, input + left)
+        fx.setInputGainbyChannel(1, input + right)
         for (i in gains.indices) {
             fx.setPreEqBandAllChannelsTo(i,
                 DynamicsProcessing.EqBand(true, EqMath.cutoff(i), gains[i].toFloat()))
@@ -64,6 +79,27 @@ class DspService : Service() {
             true, p.getBoolean("limiter", true), 0, 1f, 60f, 10f,
             Dynamics.ceiling(p.getInt("ceiling", 0)), 0f))
         fx.enabled = true
+        extras(p.getInt("bass", 0), p.getInt("virt", 0))
+    }
+
+    // Bas ve sahne efektleri her telefonda desteklenmez; hata ana EQ'yu durdurmaz
+    private fun extras(b: Int, v: Int) {
+        val failed = mutableListOf<String>()
+        try {
+            if (b > 0 || bass != null) {
+                val fx = bass ?: BassBoost(0, 0).also { bass = it }
+                fx.setStrength((b * 100).toShort())
+                fx.enabled = b > 0
+            }
+        } catch (e: RuntimeException) { failed += "bas güçlendirme" }
+        try {
+            if (v > 0 || virt != null) {
+                val fx = virt ?: Virtualizer(0, 0).also { virt = it }
+                fx.setStrength((v * 100).toShort())
+                fx.enabled = v > 0
+            }
+        } catch (e: RuntimeException) { failed += "sahne genişletme" }
+        note = if (failed.isEmpty()) "" else "Bu telefonda kurulamadı: ${failed.joinToString()}"
     }
 
     // Oturum 0 = genel ses çıkışı (eski yöntem).
@@ -81,7 +117,10 @@ class DspService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(sleep)
         dsp?.release()
+        bass?.release()
+        virt?.release()
         dsp = null
         active = false
         super.onDestroy()
@@ -90,6 +129,8 @@ class DspService : Service() {
     companion object {
         const val STOP = "com.ornek.dsp.STOP"
         var active = false
+            private set
+        var note = ""
             private set
     }
 }
