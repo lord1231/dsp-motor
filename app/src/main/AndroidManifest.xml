@@ -12,6 +12,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ExtrasActivity" android:exported="false" />
+        <activity android:name=".MixerActivity" android:exported="false" />
         <service android:name=".DspService" android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
