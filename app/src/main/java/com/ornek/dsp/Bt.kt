@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothCodecConfig
+import android.bluetooth.BluetoothCodecStatus
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Intent
@@ -39,13 +41,16 @@ object Bt {
             val device = a2dp.connectedDevices.firstOrNull()
                 ?: return "Bağlı Bluetooth ses cihazı yok."
             name = "Cihaz: ${device.name}\n\n"
-            val status = a2dp.getCodecStatus(device)
+            // getCodecStatus herkese açık SDK'da olmayabilir; telefon reddedebilir
+            val status = BluetoothA2dp::class.java
+                .getMethod("getCodecStatus", BluetoothDevice::class.java)
+                .invoke(a2dp, device) as? BluetoothCodecStatus
             val active = status?.codecConfig?.codecType
             val selectable = status?.codecsSelectableCapabilities
                 ?.map { codec(it.codecType) }?.distinct().orEmpty()
             name + "Etkin codec: ${active?.let { codec(it) } ?: "okunamadı"}\n" +
                 "Bu bağlantıda seçilebilenler: ${selectable.joinToString().ifEmpty { "okunamadı" }}"
-        } catch (e: SecurityException) {
+        } catch (e: Exception) {
             name + "Telefon codec bilgisini bu uygulamaya vermiyor. " +
                 "Geliştirici seçeneklerinden bakabilirsiniz."
         }
