@@ -12,6 +12,14 @@ class MixerActivity : Activity() {
     private lateinit var root: LinearLayout
     private var scroll: ScrollView? = null
 
+    // Yarım dB adımları: Sub, Kick, Bas, Gövde, Orta, Vokal, Netlik, Hava
+    private val codecs = listOf(
+        "SBC" to "2,2,0,-2,0,2,1,2",
+        "AAC" to "2,1,0,-1,0,1,0,1",
+        "aptX" to "1,1,0,-1,0,0,0,1",
+        "aptX HD" to "1,1,0,-1,0,0,0,0",
+        "LDAC" to "1,0,0,0,0,0,0,0")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("eq", MODE_PRIVATE)
@@ -28,6 +36,16 @@ class MixerActivity : Activity() {
         text("Bu ayarlar 33 bant EQ'nun üstüne eklenir.", 13f)
         check("Mikser açık", "mix_on", false)
         check("Yalnızca Bluetooth bağlıyken uygula", "mix_bt", false)
+        text("Codec'e göre hazır ayar (önce Bluetooth ekranından codec'e bakın)", 14f)
+        codecs.forEach { (name, data) ->
+            button("$name hazır ayarı") {
+                prefs.edit().putString("mix", data).putInt("mix_amount", 100)
+                    .putBoolean("mix_on", true).apply()
+                update()
+                build()
+                Toast.makeText(this, "$name ayarı yüklendi", Toast.LENGTH_SHORT).show()
+            }
+        }
         val values = Mix.decode(prefs.getString("mix", null))
         Mix.NAMES.forEachIndexed { i, name ->
             slider(values[i] + Mix.STEPS, Mix.STEPS * 2, { "$name: ${(it - Mix.STEPS) * 0.5f} dB" }) {
