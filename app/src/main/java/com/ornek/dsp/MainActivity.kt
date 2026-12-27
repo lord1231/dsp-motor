@@ -41,14 +41,16 @@ class MainActivity : Activity() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         val top = LinearLayout(this)
-        val extras = Button(this)
-        extras.text = "Ek özellikler"
-        extras.setOnClickListener { startActivity(Intent(this, ExtrasActivity::class.java)) }
-        val about = Button(this)
-        about.text = "Hakkında"
-        about.setOnClickListener { About.show(this) }
-        top.addView(extras, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(about, LinearLayout.LayoutParams(0, -2, 1f))
+        fun topButton(label: String, action: () -> Unit) {
+            val b = Button(this)
+            b.text = label
+            b.isAllCaps = false
+            b.setOnClickListener { action() }
+            top.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        topButton("Ek özellikler") { startActivity(Intent(this, ExtrasActivity::class.java)) }
+        topButton("Bluetooth") { Bt.show(this) }
+        topButton("Hakkında") { About.show(this) }
         root.addView(top)
         root.addView(premiumUi.create(), LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
