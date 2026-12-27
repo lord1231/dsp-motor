@@ -40,10 +40,16 @@ class MainActivity : Activity() {
         )
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
+        val top = LinearLayout(this)
         val extras = Button(this)
         extras.text = "Ek özellikler"
         extras.setOnClickListener { startActivity(Intent(this, ExtrasActivity::class.java)) }
-        root.addView(extras)
+        val about = Button(this)
+        about.text = "Hakkında"
+        about.setOnClickListener { About.show(this) }
+        top.addView(extras, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(about, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(top)
         root.addView(premiumUi.create(), LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         // Ekran her yeniden çizildiğinde seçili düğmeleri işaretle
