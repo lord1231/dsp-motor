@@ -2,6 +2,9 @@ package com.ornek.dsp
 
 import android.app.*
 import android.content.Intent
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Virtualizer
@@ -16,6 +19,25 @@ class DspService : Service() {
     private var virt: Virtualizer? = null
     private val handler = Handler(Looper.getMainLooper())
     private val sleep = Runnable { stopSelf() }
+    private var watching = false
+
+    // Bluetooth bağlanıp ayrılınca mikser ayarı yeniden uygulanır
+    private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = reapply()
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = reapply()
+    }
+
+    private fun reapply() {
+        if (dsp == null) return
+        try { apply() } catch (e: RuntimeException) { active = false }
+    }
+
+    private fun bluetooth() = getSystemService(AudioManager::class.java)
+        .getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+        }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -41,6 +63,10 @@ class DspService : Service() {
             val minutes = intent.getIntExtra("sleep", 0)
             if (minutes > 0) handler.postDelayed(sleep, minutes * 60_000L)
         }
+        if (!watching) {
+            getSystemService(AudioManager::class.java).registerAudioDeviceCallback(devices, handler)
+            watching = true
+        }
         return try {
             apply()
             // Yalnızca efekt etkin ve kontrol bizdeyse AÇIK say
@@ -60,14 +86,17 @@ class DspService : Service() {
     private fun apply() {
         val p = getSharedPreferences("eq", MODE_PRIVATE)
         val gains = EqMath.decode(p.getString("gains", null))
+        val mixing = p.getBoolean("mix_on", false) && (!p.getBoolean("mix_bt", false) || bluetooth())
+        val total = Mix.combine(gains, Mix.decode(p.getString("mix", null)),
+            if (mixing) p.getInt("mix_amount", 100) else 0)
         val fx = dsp ?: create().also { dsp = it }
-        val input = EqMath.inputGain(p.getInt("preamp", 0), gains, p.getBoolean("auto", true))
+        val input = Mix.inputGain(p.getInt("preamp", 0), total, p.getBoolean("auto", true))
         val (left, right) = Extras.balance(p.getInt("balance", 0))
         fx.setInputGainbyChannel(0, input + left)
         fx.setInputGainbyChannel(1, input + right)
-        for (i in gains.indices) {
+        for (i in total.indices) {
             fx.setPreEqBandAllChannelsTo(i,
-                DynamicsProcessing.EqBand(true, EqMath.cutoff(i), gains[i].toFloat()))
+                DynamicsProcessing.EqBand(true, EqMath.cutoff(i), total[i]))
         }
         val c = Dynamics.comp(p.getInt("comp", 0))
         for (i in Dynamics.CUTOFFS.indices) {
@@ -118,6 +147,7 @@ class DspService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(sleep)
+        if (watching) getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(devices)
         dsp?.release()
         bass?.release()
         virt?.release()

@@ -45,10 +45,12 @@ class MainActivity : Activity() {
             val b = Button(this)
             b.text = label
             b.isAllCaps = false
+            b.textSize = 12f
             b.setOnClickListener { action() }
             top.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        topButton("Ek özellikler") { startActivity(Intent(this, ExtrasActivity::class.java)) }
+        topButton("Mikser") { startActivity(Intent(this, MixerActivity::class.java)) }
+        topButton("Ekler") { startActivity(Intent(this, ExtrasActivity::class.java)) }
         topButton("Bluetooth") { Bt.show(this) }
         topButton("Hakkında") { About.show(this) }
         root.addView(top)
