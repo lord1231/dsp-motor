@@ -54,6 +54,8 @@ class MainActivity : Activity() {
         topButton("Bluetooth") { Bt.show(this) }
         topButton("Hakkında") { About.show(this) }
         root.addView(top)
+        root.addView(Spectrum(this),
+            LinearLayout.LayoutParams(-1, (110 * resources.displayMetrics.density).toInt()))
         root.addView(premiumUi.create(), LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         // Ekran her yeniden çizildiğinde seçili düğmeleri işaretle
