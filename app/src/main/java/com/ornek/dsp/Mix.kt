@@ -1,8 +1,8 @@
 package com.ornek.dsp
 
-/** 8 kanallı mikser katmanı. Değerler yarım dB adımdır (-12..12 = -6..+6 dB). */
+/** 8 kanallı mikser katmanı. Değerler yarım dB adımdır (-24..24 = -12..+12 dB). */
 object Mix {
-    const val STEPS = 12
+    const val STEPS = 24
     val NAMES = listOf("Sub", "Kick", "Bas", "Gövde", "Orta", "Vokal", "Netlik", "Hava")
     private val UPPER = floatArrayOf(40f, 100f, 200f, 500f, 1250f, 3150f, 6300f)
 
