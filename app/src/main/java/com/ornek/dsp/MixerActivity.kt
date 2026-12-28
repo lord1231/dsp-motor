@@ -4,13 +4,16 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.*
 
 class MixerActivity : Activity() {
     private lateinit var prefs: SharedPreferences
     private lateinit var root: LinearLayout
     private var scroll: ScrollView? = null
+    private val accent = Color.rgb(0, 229, 255)
 
     // Yarım dB adımları: Sub, Kick, Bas, Gövde, Orta, Vokal, Netlik, Hava
     private val codecs = listOf(
@@ -30,29 +33,12 @@ class MixerActivity : Activity() {
         val y = scroll?.scrollY ?: 0
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 96, 48, 96)
+            setPadding(24, 96, 24, 96)
         }
-        text("Stüdyo mikser", 22f)
-        text("Bu ayarlar 33 bant EQ'nun üstüne eklenir.", 13f)
+        text("STÜDYO MİKSER", 22f).setTextColor(accent)
         check("Mikser açık", "mix_on", false)
         check("Yalnızca Bluetooth bağlıyken uygula", "mix_bt", false)
-        text("Codec'e göre hazır ayar (önce Bluetooth ekranından codec'e bakın)", 14f)
-        codecs.forEach { (name, data) ->
-            button("$name hazır ayarı") {
-                prefs.edit().putString("mix", data).putInt("mix_amount", 100)
-                    .putBoolean("mix_on", true).apply()
-                update()
-                build()
-                Toast.makeText(this, "$name ayarı yüklendi", Toast.LENGTH_SHORT).show()
-            }
-        }
-        val values = Mix.decode(prefs.getString("mix", null))
-        Mix.NAMES.forEachIndexed { i, name ->
-            slider(values[i] + Mix.STEPS, Mix.STEPS * 2, { "$name: ${(it - Mix.STEPS) * 0.5f} dB" }) {
-                values[i] = it - Mix.STEPS
-                prefs.edit().putString("mix", values.joinToString(",")).apply()
-            }
-        }
+        strips()
         slider(prefs.getInt("mix_amount", 100) / 5, 30, { "Yoğunluk: %${it * 5}" }) {
             prefs.edit().putInt("mix_amount", it * 5).apply()
         }
@@ -66,11 +52,54 @@ class MixerActivity : Activity() {
         names().forEach { name ->
             button(name) { load(name) }.setOnLongClickListener { confirmDelete(name); true }
         }
+        text("Codec başlangıç ayarları", 16f)
+        codecs.forEach { (name, data) ->
+            button("$name hazır ayarı") {
+                prefs.edit().putString("mix", data).putInt("mix_amount", 100)
+                    .putBoolean("mix_on", true).apply()
+                update()
+                build()
+            }
+        }
         button("Geri") { finish() }
-        val view = ScrollView(this).apply { addView(root) }
+        val view = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(11, 13, 17))
+            addView(root)
+        }
         scroll = view
         setContentView(view)
         view.post { view.scrollTo(0, y) }
+    }
+
+    // 8 kanal yan yana: üstte dB değeri, altta kanal adı
+    private fun strips() {
+        val values = Mix.decode(prefs.getString("mix", null))
+        val row = LinearLayout(this)
+        val height = (300 * resources.displayMetrics.density).toInt()
+        Mix.NAMES.forEachIndexed { i, name ->
+            val strip = LinearLayout(this)
+            strip.orientation = LinearLayout.VERTICAL
+            val db = label("${values[i] * 0.5f}", 12f, accent)
+            strip.addView(db)
+            strip.addView(Fader(this, values[i]) {
+                values[i] = it
+                db.text = "${it * 0.5f}"
+                prefs.edit().putString("mix", values.joinToString(",")).apply()
+                update()
+            }, LinearLayout.LayoutParams(-1, height))
+            strip.addView(label(name, 11f, Color.WHITE))
+            row.addView(strip, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        root.addView(row)
+    }
+
+    private fun label(s: String, size: Float, color: Int): TextView {
+        val t = TextView(this)
+        t.text = s
+        t.textSize = size
+        t.setTextColor(color)
+        t.gravity = Gravity.CENTER
+        return t
     }
 
     private fun names() = prefs.getString("mix_names", "")!!.split("\n").filter { it.isNotEmpty() }
@@ -115,6 +144,7 @@ class MixerActivity : Activity() {
         val t = TextView(this)
         t.text = s
         t.textSize = size
+        t.setTextColor(Color.WHITE)
         t.setPadding(0, 24, 0, 8)
         root.addView(t)
         return t
@@ -123,6 +153,7 @@ class MixerActivity : Activity() {
     private fun check(name: String, key: String, initial: Boolean) {
         val box = Switch(this)
         box.text = name
+        box.setTextColor(Color.WHITE)
         box.isChecked = prefs.getBoolean(key, initial)
         box.setOnCheckedChangeListener { _, on ->
             prefs.edit().putBoolean(key, on).apply()
