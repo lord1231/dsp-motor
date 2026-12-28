@@ -12,9 +12,10 @@ Proje sahibi: lord1231. Kodlama yapay zekâ desteğiyle (Claude ve ChatGPT) yap�
 
 NE YAPAR
 • 33 bant grafik EQ ve hazır profiller
-• Preamp ve otomatik headroom
-• 3 bantlı kompresör ve sınırlayıcı
+• 8 kanallı stüdyo mikser
+• Preamp, otomatik headroom, kompresör ve sınırlayıcı
 • Kendi presetleriniz, denge, bas ve sahne, AutoEQ, uyku zamanlayıcı
+• Bluetooth codec bilgisi
 
 NASIL YAPILDI
 Kotlin ile yazıldı. Kod GitHub'da durur ve APK orada derlenir.
@@ -38,6 +39,7 @@ Yüksek ses seviyesi işitmenize zarar verebilir.
             .setTitle("DSP Motor ${info.versionName}")
             .setMessage(TEXT)
             .setPositiveButton("Tamam", null)
+            .setNeutralButton("Sistem bilgisi") { _, _ -> Stats.show(activity) }
             .show()
     }
 }
