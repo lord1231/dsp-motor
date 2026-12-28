@@ -20,12 +20,15 @@ class PremiumUi(
     private val onStart: () -> Unit,
     private val onStop: () -> Unit
 ) {
-    private val bg = Color.rgb(11, 13, 17)
-    private val panel = Color.rgb(20, 24, 30)
-    private val border = Color.rgb(38, 44, 54)
-    private val cyan = Color.rgb(0, 229, 255)
-    private val primary = Color.rgb(242, 245, 249)
-    private val secondary = Color.rgb(140, 150, 165)
+    // Visual-only palette. Existing DSP state, callbacks and preference keys are unchanged.
+    private val bg = Color.rgb(8, 13, 19)
+    private val panel = Color.rgb(16, 25, 35)
+    private val border = Color.rgb(35, 53, 69)
+    private val cyan = Color.rgb(0, 217, 255)
+    private val primary = Color.rgb(238, 247, 252)
+    private val secondary = Color.rgb(141, 162, 178)
+    private val panelRaised = Color.rgb(20, 33, 45)
+    private val green = Color.rgb(53, 214, 154)
     private val labels = listOf("Dashboard", "33-Band EQ", "Presets", "Headroom", "System")
     private var selected = 0
     private lateinit var body: LinearLayout
@@ -38,12 +41,27 @@ class PremiumUi(
             setBackgroundColor(bg)
         }
         val header = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(14))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+            setBackgroundColor(Color.rgb(9, 18, 27))
         }
-        header.addView(text("PREMIUM HYBRID DSP", 11, cyan, true))
-        header.addView(text("DSP MOTOR", 25, primary, true))
-        header.addView(text("Precision audio control", 12, secondary, false))
+        val mark = TextView(activity).apply {
+            text = "音"
+            gravity = Gravity.CENTER
+            textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cyan)
+            background = rounded(Color.rgb(11, 39, 53), dp(13), cyan)
+        }
+        header.addView(mark, LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+            setMargins(0, 0, dp(12), 0)
+        })
+        val brand = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(text("DSP MOTOR", 19, primary, true))
+        brand.addView(text("PREMIUM AUDIO  /  PRECISION CONTROL", 9, cyan, true))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(text("v2.0", 10, secondary, true))
         root.addView(header)
         val scroll = ScrollView(activity).apply {
             isFillViewport = true
@@ -72,17 +90,18 @@ class PremiumUi(
         labels.forEachIndexed { index, label ->
             val item = TextView(activity).apply {
                 text = when (index) {
-                    0 -> "HOME"
-                    1 -> "EQ"
-                    2 -> "PRESETS"
-                    3 -> "AUTO\nHEADROOM"
-                    else -> "SYSTEM"
+                    0 -> "⌂\nHOME"
+                    1 -> "≋\n33-BAND EQ"
+                    2 -> "▣\nPRESETS"
+                    3 -> "◉\nHEADROOM"
+                    else -> "⚙\nSYSTEM"
                 }
                 gravity = Gravity.CENTER
                 textSize = 9f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(if (selected == index) cyan else secondary)
-                setPadding(dp(3), dp(8), dp(3), dp(8))
+                setPadding(dp(3), dp(7), dp(3), dp(7))
+                background = if (selected == index) rounded(Color.rgb(11, 43, 58), dp(10), Color.rgb(21, 80, 106)) else null
                 setOnClickListener { selected = index; render(); updateNavigation(bar) }
             }
             bar.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -94,6 +113,7 @@ class PremiumUi(
         for (i in 0 until bar.childCount) {
             val v = bar.getChildAt(i) as TextView
             v.setTextColor(if (i == selected) cyan else secondary)
+            v.background = if (i == selected) rounded(Color.rgb(11, 43, 58), dp(10), Color.rgb(21, 80, 106)) else null
         }
     }
 
@@ -316,8 +336,9 @@ class PremiumUi(
     private fun card(content: LinearLayout.() -> Unit) {
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-            background = rounded(panel, dp(14), border)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = rounded(panelRaised, dp(15), border)
+            elevation = dp(2).toFloat()
         }
         val lp = LinearLayout.LayoutParams(-1, -2)
         lp.setMargins(0, 0, 0, dp(12))
@@ -329,7 +350,7 @@ class PremiumUi(
         addView(LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(text(left, 11, secondary, true), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(text(left, 10, secondary, true), LinearLayout.LayoutParams(0, -2, 1f))
             addView(text(right, 12, cyan, true))
         })
     }
@@ -350,9 +371,15 @@ class PremiumUi(
         Button(activity).apply {
             text = label
             textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
             isAllCaps = false
             setTextColor(if (color == cyan) bg else primary)
-            background = rounded(color, dp(10), if (color == cyan) cyan else border)
+            background = rounded(
+                if (color == cyan) cyan else Color.rgb(23, 35, 46),
+                dp(10), if (color == cyan) cyan else border
+            )
+            minHeight = dp(48)
+            stateListAnimator = null
             setOnClickListener { action() }
         }
 
@@ -363,7 +390,9 @@ class PremiumUi(
             this.max = max - min
             progress = (value - min).coerceIn(0, this.max)
             progressTintList = android.content.res.ColorStateList.valueOf(cyan)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(border)
             thumbTintList = android.content.res.ColorStateList.valueOf(cyan)
+            splitTrack = false
         }
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
