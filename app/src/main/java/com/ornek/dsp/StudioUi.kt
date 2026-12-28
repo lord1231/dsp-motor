@@ -91,6 +91,7 @@ class StudioUi(private val activity: Activity, private val prefs: SharedPreferen
         chip(links, "Mikser", false) { open(MixerActivity::class.java) }
         chip(links, "Ekler", false) { open(ExtrasActivity::class.java) }
         chip(links, "Bluetooth", false) { Bt.show(activity) }
+        chip(links, "Yedek", false) { open(BackupActivity::class.java) }
         chip(links, "Hakkında", false) { About.show(activity) }
         page.addView(links)
         when (tab) {
@@ -124,6 +125,8 @@ class StudioUi(private val activity: Activity, private val prefs: SharedPreferen
             LinearLayout.LayoutParams(-1, dp(150)))
         val info = card(p, "Durum")
         val auto = prefs.getBoolean("auto", true)
+        info.addView(text("Mikser: ${if (prefs.getBoolean("mix_on", false)) "Açık" else "Kapalı"}" +
+            if (prefs.getBoolean("mix_bt", false)) " (yalnızca Bluetooth)" else "", 14f, Color.WHITE))
         info.addView(text("Auto Headroom: ${if (auto) "Aktif" else "Kapalı"}", 14f, Color.WHITE))
         info.addView(text("Limiter: ${if (prefs.getBoolean("limiter", true)) "Açık" else "Kapalı"}",
             14f, Color.WHITE))
@@ -141,9 +144,9 @@ class StudioUi(private val activity: Activity, private val prefs: SharedPreferen
                 val col = column()
                 val db = text("${g[i]}", 11f, BLUE).apply { gravity = Gravity.CENTER }
                 col.addView(db)
-                col.addView(Fader(activity, g[i] * 2) {
-                    g[i] = it / 2
-                    db.text = "${g[i]}"
+                col.addView(Fader(activity, g[i], EqMath.LIMIT) {
+                    g[i] = it
+                    db.text = "$it"
                     save { putString("gains", EqMath.encode(g)) }
                 }, LinearLayout.LayoutParams(-1, dp(160)))
                 val f = EqMath.CENTERS[i]

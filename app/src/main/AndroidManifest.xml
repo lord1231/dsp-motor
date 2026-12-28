@@ -5,7 +5,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <application android:label="DSP Motor" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+    <application android:label="DSP Motor" android:icon="@drawable/ic_dsp"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -14,6 +15,7 @@
         </activity>
         <activity android:name=".ExtrasActivity" android:exported="false" />
         <activity android:name=".MixerActivity" android:exported="false" />
+        <activity android:name=".BackupActivity" android:exported="false" />
         <service android:name=".DspService" android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
