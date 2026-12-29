@@ -14,6 +14,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
+import kotlin.math.sin
 
 class SpatialTestActivity : Activity() {
     private lateinit var processor: SpatialAudioProcessor
