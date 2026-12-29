@@ -1,6 +1,7 @@
 package com.ornek.dsp
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.widget.*
@@ -8,6 +9,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
+import kotlin.math.roundToInt
 
 /** AutoEq (Jaakko Pasanen, MIT lisansı) kulaklık profillerini arar ve uygular. */
 class AutoEqActivity : Activity() {
@@ -88,19 +90,19 @@ class AutoEqActivity : Activity() {
             runOnUiThread {
                 results.removeAllViews()
                 status.text = if (found.isEmpty()) "Bulunamadı"
-                    else "${found.size} sonuç. Uygulamak için dokunun."
+                    else "${found.size} sonuç. Yüklemek için dokunun."
                 found.forEach { (name, path, source) ->
                     val button = Button(this)
                     button.text = "$name\n$source"
                     button.isAllCaps = false
-                    button.setOnClickListener { apply(name, path) }
+                    button.setOnClickListener { load(name, path, source) }
                     results.addView(button)
                 }
             }
         }
     }
 
-    private fun apply(name: String, path: String) {
+    private fun load(name: String, path: String, source: String) {
         background {
             val file = path.substringAfterLast('/')
             val gains = Extras.parseAutoEq(download("$base/$path/$file%20GraphicEQ.txt"))
@@ -108,14 +110,46 @@ class AutoEqActivity : Activity() {
                 if (gains == null) {
                     status.text = "Profil okunamadı"
                 } else {
-                    getSharedPreferences("eq", MODE_PRIVATE).edit()
-                        .putString("gains", EqMath.encode(gains)).putInt("preamp", 0).apply()
-                    if (DspService.active) {
-                        startForegroundService(Intent(this, DspService::class.java))
-                    }
-                    status.text = "$name uygulandı. Mikser açıksa üstüne eklenir."
+                    status.text = "Nereye yüklensin?"
+                    choose(name, source, gains)
                 }
             }
         }
+    }
+
+    private fun choose(name: String, source: String, gains: IntArray) {
+        val mix = toMixer(gains)
+        val summary = Mix.NAMES.indices.joinToString("\n") { "${Mix.NAMES[it]}: ${mix[it] * 0.5f} dB" }
+        AlertDialog.Builder(this)
+            .setTitle(name)
+            .setMessage("Ölçüm kaynağı: $source\n\nMikser karşılığı (yaklaşık):\n$summary")
+            .setPositiveButton("Miksere yükle") { _, _ ->
+                // Çift uygulama olmasın diye 33 bant EQ düzleştirilir
+                prefs().edit().remove("gains").putInt("preamp", 0)
+                    .putString("mix", mix.joinToString(",")).putInt("mix_amount", 100)
+                    .putBoolean("mix_on", true).putBoolean("mix_bt", false).apply()
+                done("$name miksere yüklendi")
+            }
+            .setNeutralButton("33 bant EQ (daha hassas)") { _, _ ->
+                prefs().edit().putString("gains", EqMath.encode(gains)).putInt("preamp", 0)
+                    .putBoolean("mix_on", false).apply()
+                done("$name 33 bant EQ'ya yüklendi")
+            }
+            .setNegativeButton("Vazgeç", null)
+            .show()
+    }
+
+    // Her mikser kanalı = o aralıktaki bantların ortalaması (yarım dB)
+    private fun toMixer(gains: IntArray) = IntArray(Mix.NAMES.size) { channel ->
+        val bands = gains.indices.filter { Mix.channel(EqMath.CENTERS[it]) == channel }
+        (bands.map { gains[it] }.average() * 2).roundToInt().coerceIn(-Mix.STEPS, Mix.STEPS)
+    }
+
+    private fun prefs() = getSharedPreferences("eq", MODE_PRIVATE)
+
+    private fun done(message: String) {
+        if (DspService.active) startForegroundService(Intent(this, DspService::class.java))
+        status.text = message
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 }
