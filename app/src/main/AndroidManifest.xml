@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -16,6 +17,7 @@
         <activity android:name=".ExtrasActivity" android:exported="false" />
         <activity android:name=".MixerActivity" android:exported="false" />
         <activity android:name=".CatalogActivity" android:exported="false" />
+        <activity android:name=".AutoEqActivity" android:exported="false" />
         <activity android:name=".BackupActivity" android:exported="false" />
         <service android:name=".DspService" android:exported="false"
             android:foregroundServiceType="specialUse">

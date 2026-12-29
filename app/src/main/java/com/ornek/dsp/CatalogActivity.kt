@@ -70,6 +70,10 @@ class CatalogActivity : Activity() {
             setTextColor(color)
         }
         root.addView(label("CİHAZ KATALOĞU", 22f, Color.WHITE))
+        val autoEq = Button(this)
+        autoEq.text = "Kulaklık ara (binlerce AutoEq profili)"
+        autoEq.setOnClickListener { startActivity(Intent(this, AutoEqActivity::class.java)) }
+        root.addView(autoEq)
         DEVICES.groupBy { it.category }.forEach { (category, list) ->
             root.addView(label(category, 16f, Color.rgb(0, 156, 255)))
             list.forEach { device ->
