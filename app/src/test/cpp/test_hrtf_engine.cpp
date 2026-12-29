@@ -1,5 +1,6 @@
 #include "spatial/hrtf_engine.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstddef>
