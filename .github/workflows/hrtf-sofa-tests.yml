@@ -1,0 +1,32 @@
+name: HRTF SOFA native tests
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/src/main/cpp/spatial/**'
+      - 'app/src/main/cpp/CMakeLists.txt'
+      - 'app/src/test/cpp/test_hrtf_engine.cpp'
+      - 'app/src/main/assets/hrtf/**'
+      - '.github/workflows/hrtf-sofa-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/src/main/cpp/spatial/**'
+      - 'app/src/main/cpp/CMakeLists.txt'
+      - 'app/src/test/cpp/test_hrtf_engine.cpp'
+      - 'app/src/main/assets/hrtf/**'
+      - '.github/workflows/hrtf-sofa-tests.yml'
+  workflow_dispatch:
+jobs:
+  hrtf-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ zlib1g-dev
+      - name: Configure HRTF engine and SOFA test
+        run: cmake -S app/src/main/cpp -B build/hrtf -DDSP_MOTOR_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build HRTF engine and tests
+        run: cmake --build build/hrtf --parallel 2
+      - name: Run SOFA-backed HRTF tests
+        run: ctest --test-dir build/hrtf --output-on-failure
