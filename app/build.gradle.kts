@@ -46,3 +46,18 @@ dependencies {
 tasks.configureEach {
     if (name == "assembleDebug") dependsOn("testDebugUnitTest")
 }
+
+// Keep the pre-existing lightweight native DSP tests in the APK gate.
+// The SOFA-dependent HRTF test is built/run by hrtf-sofa-tests.yml with libmysofa.
+val nativeTests = tasks.register<Exec>("nativeTests") {
+    onlyIf { !System.getProperty("os.name").startsWith("Windows") }
+    workingDir = file("src")
+    commandLine("sh", "-c",
+        "for f in main/cpp/*_test.cpp test/cpp/*_test.cpp; do " +
+        "case \"\$f\" in test/cpp/test_hrtf_engine.cpp) continue;; esac; " +
+        "echo \"== \$f\"; g++ -std=c++17 -O2 -Wall -Wextra -Werror -Imain/cpp \$f " +
+        "-o /tmp/native_t && /tmp/native_t || exit 1; done")
+}
+tasks.configureEach {
+    if (name == "assembleDebug") dependsOn(nativeTests)
+}
