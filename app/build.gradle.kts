@@ -11,8 +11,10 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "2.0"
+        externalNativeBuild {
+            cmake { cppFlags += listOf("-std=c++17", "-O3") }
+        }
     }
-    // Sabit imza: anahtar depoda değil, GitHub Secrets'ta durur
     signingConfigs {
         getByName("debug") {
             System.getenv("KEYSTORE_FILE")?.let {
@@ -29,16 +31,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" }
+    }
 }
-dependencies {
-    testImplementation("junit:junit:4.13.2")
-}
-// Testler geçmeden APK üretilmesin
+dependencies { testImplementation("junit:junit:4.13.2") }
 tasks.configureEach {
     if (name == "assembleDebug") dependsOn("testDebugUnitTest")
 }
-
-// Bütün C++ testleri APK derlemesinden önce çalışsın (Windows'ta atlanır)
 val nativeTests = tasks.register<Exec>("nativeTests") {
     onlyIf { !System.getProperty("os.name").startsWith("Windows") }
     workingDir = file("src")
@@ -46,6 +46,4 @@ val nativeTests = tasks.register<Exec>("nativeTests") {
         "for f in main/cpp/*_test.cpp test/cpp/*_test.cpp; do echo \"== \$f\"; " +
         "g++ -std=c++17 -O2 -Wall -Wextra -Werror -Imain/cpp \$f -o /tmp/native_t && /tmp/native_t || exit 1; done")
 }
-tasks.configureEach {
-    if (name == "assembleDebug") dependsOn(nativeTests)
-}
+tasks.configureEach { if (name == "assembleDebug") dependsOn(nativeTests) }
