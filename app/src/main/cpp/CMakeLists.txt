@@ -33,6 +33,8 @@ if(ANDROID)
     )
     target_include_directories(dsp_motor_spatial PRIVATE
         ${libmysofa_SOURCE_DIR}/src/hrtf
+        ${libmysofa_BINARY_DIR}/src/hrtf
+        ${libmysofa_BINARY_DIR}/src
     )
     target_compile_features(dsp_motor_spatial PRIVATE cxx_std_17)
     target_compile_options(dsp_motor_spatial PRIVATE -O3 -Wall -Wextra)
@@ -48,6 +50,8 @@ else()
         target_include_directories(hrtf_engine_test PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
             ${libmysofa_SOURCE_DIR}/src/hrtf
+            ${libmysofa_BINARY_DIR}/src/hrtf
+            ${libmysofa_BINARY_DIR}/src
         )
         target_compile_features(hrtf_engine_test PRIVATE cxx_std_17)
         target_compile_options(hrtf_engine_test PRIVATE -O2 -Wall -Wextra -Werror)
