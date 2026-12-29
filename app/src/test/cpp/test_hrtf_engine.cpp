@@ -1,54 +1,37 @@
 #include "spatial/hrtf_engine.hpp"
-
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <iostream>
 #include <vector>
-
 using DspMotor::Spatial::HrtfEngine;
-
-int main(int argc, char** argv) {
-    assert(argc == 2);
-
-    HrtfEngine engine;
-    assert(engine.init(argv[1]));
-    assert(engine.ready());
-    assert(engine.filterLength() > 0);
-
-    std::vector<float> input(512 * 2, 0.0f);
-    std::vector<float> output(input.size(), 0.0f);
-    input[0] = 1.0f;
-    input[1] = 1.0f;
-
-    assert(engine.setPosition(0.0f, 0.0f));
-    engine.process(input.data(), output.data(), 512);
-
-    bool hasEnergy = false;
-    for (float value : output) {
-        assert(std::isfinite(value));
-        if (std::abs(value) > 1.0e-7f) hasEnergy = true;
-    }
-    assert(hasEnergy);
-
-    assert(engine.setPosition(90.0f, 0.0f));
-    engine.process(input.data(), output.data(), 512);
-    for (float value : output) assert(std::isfinite(value));
-
-    assert(engine.setPosition(-90.0f, 0.0f));
-    engine.process(input.data(), output.data(), 512);
-    for (float value : output) assert(std::isfinite(value));
-
-    assert(!engine.setPosition(181.0f, 0.0f));
-    assert(!engine.setPosition(0.0f, 46.0f));
-
-    engine.setCrossfade(false);
-    engine.reset();
-    std::fill(input.begin(), input.end(), 0.0f);
-    engine.process(input.data(), output.data(), 512);
-    for (float value : output) assert(std::abs(value) < 1.0e-7f);
-
-    std::cout << "HRTF SOFA load, impulse, steering and reset tests passed\n";
-    return 0;
+static void check(bool condition,const char* message){
+ if(!condition){std::cerr<<"FAILED: "<<message<<'\n';std::exit(1);}
+}
+int main(int argc,char** argv){
+ check(argc==2,"SOFA path argument");
+ HrtfEngine engine;
+ check(engine.init(argv[1]),"SOFA dataset initialization");
+ check(engine.ready(),"engine ready");
+ check(engine.filterLength()>0,"nonempty HRIR");
+ std::vector<float> input(512*2,0.0f),output(input.size(),0.0f);
+ input[0]=input[1]=1.0f;
+ check(engine.setPosition(0.0f,0.0f),"center direction");
+ engine.process(input.data(),output.data(),512);
+ bool energy=false;for(float v:output){check(std::isfinite(v),"finite impulse output");if(std::abs(v)>1e-7f)energy=true;}
+ check(energy,"impulse produces output");
+ check(engine.setPosition(90.0f,0.0f),"right direction");
+ engine.process(input.data(),output.data(),512);
+ for(float v:output)check(std::isfinite(v),"finite right output");
+ check(engine.setPosition(-90.0f,0.0f),"left direction");
+ engine.process(input.data(),output.data(),512);
+ for(float v:output)check(std::isfinite(v),"finite left output");
+ check(!engine.setPosition(181.0f,0.0f),"reject invalid azimuth");
+ check(!engine.setPosition(0.0f,46.0f),"reject invalid elevation");
+ engine.setCrossfade(false);engine.reset();std::fill(input.begin(),input.end(),0.0f);
+ engine.process(input.data(),output.data(),512);
+ for(float v:output)check(std::abs(v)<1e-7f,"reset clears convolution history");
+ std::cout<<"HRTF SOFA load, impulse, steering and reset tests passed\n";
+ return 0;
 }
