@@ -29,6 +29,12 @@ class MixerActivity : Activity() {
         build()
     }
 
+    // Katalogdan dönünce sürgüler yeni değerleri gösterir
+    override fun onRestart() {
+        super.onRestart()
+        build()
+    }
+
     private fun build() {
         val y = scroll?.scrollY ?: 0
         root = LinearLayout(this).apply {
@@ -36,6 +42,7 @@ class MixerActivity : Activity() {
             setPadding(24, 96, 24, 96)
         }
         text("STÜDYO MİKSER", 22f).setTextColor(accent)
+        button("Cihaz kataloğu") { startActivity(Intent(this, CatalogActivity::class.java)) }
         check("Mikser açık", "mix_on", false)
         check("Yalnızca Bluetooth bağlıyken uygula", "mix_bt", false)
         strips()
