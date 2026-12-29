@@ -1,0 +1,27 @@
+MIT KEMAR NORMAL-PINNA HRTF DATASET
+===================================
+
+Dataset: MIT KEMAR normal-pinna SOFA
+Original authors: Bill Gardner and Keith Martin
+Institution: MIT Media Laboratory
+Original work: 1994
+
+The MIT KEMAR data is provided free of charge with no restrictions on use,
+provided that the authors are cited in research and commercial applications
+that use the data.
+
+Reference:
+B. Gardner and K. Martin, "HRTF Measurements of a KEMAR Dummy-Head
+Microphone", MIT Media Laboratory, 1994.
+
+SOFA asset source:
+https://sofacoustics.org/data/database/mit/
+
+This project stores the SOFA payload as Base64 text so GitHub's UTF-8
+repository contents interface can transport it without altering binary data.
+The Android wrapper decodes it to the app's private files directory before
+opening it with libmysofa.
+
+SOFA reader:
+libmysofa, https://github.com/hoene/libmysofa
+libmysofa is distributed under the BSD 3-Clause license.

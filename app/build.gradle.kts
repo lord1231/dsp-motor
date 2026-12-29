@@ -5,12 +5,16 @@ plugins {
 android {
     namespace = "com.ornek.dsp"
     compileSdk = 35
+    ndkVersion = "26.3.11579264"
     defaultConfig {
         applicationId = "com.ornek.dsp"
         minSdk = 33
         targetSdk = 35
         versionCode = 2
         versionName = "2.0"
+        externalNativeBuild {
+            cmake { cppFlags += listOf("-std=c++17", "-O3") }
+        }
     }
     // Sabit imza: anahtar depoda değil, GitHub Secrets'ta durur
     signingConfigs {
@@ -29,22 +33,30 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 }
 dependencies {
     testImplementation("junit:junit:4.13.2")
 }
-// Testler geçmeden APK üretilmesin
 tasks.configureEach {
     if (name == "assembleDebug") dependsOn("testDebugUnitTest")
 }
 
-// Bütün C++ testleri APK derlemesinden önce çalışsın (Windows'ta atlanır)
+// Keep the pre-existing lightweight native DSP tests in the APK gate.
+// The SOFA-dependent HRTF test is built/run by hrtf-sofa-tests.yml with libmysofa.
 val nativeTests = tasks.register<Exec>("nativeTests") {
     onlyIf { !System.getProperty("os.name").startsWith("Windows") }
     workingDir = file("src")
     commandLine("sh", "-c",
-        "for f in main/cpp/*_test.cpp test/cpp/*_test.cpp; do echo \"== \$f\"; " +
-        "g++ -std=c++17 -O2 -Wall -Wextra -Werror -Imain/cpp \$f -o /tmp/native_t && /tmp/native_t || exit 1; done")
+        "for f in main/cpp/*_test.cpp test/cpp/*_test.cpp; do " +
+        "case \"\$f\" in test/cpp/test_hrtf_engine.cpp) continue;; esac; " +
+        "echo \"== \$f\"; g++ -std=c++17 -O2 -Wall -Wextra -Werror -Imain/cpp \$f " +
+        "-o /tmp/native_t && /tmp/native_t || exit 1; done")
 }
 tasks.configureEach {
     if (name == "assembleDebug") dependsOn(nativeTests)
