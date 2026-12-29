@@ -15,6 +15,7 @@
         </activity>
         <activity android:name=".ExtrasActivity" android:exported="false" />
         <activity android:name=".MixerActivity" android:exported="false" />
+        <activity android:name=".CatalogActivity" android:exported="false" />
         <activity android:name=".BackupActivity" android:exported="false" />
         <service android:name=".DspService" android:exported="false"
             android:foregroundServiceType="specialUse">
