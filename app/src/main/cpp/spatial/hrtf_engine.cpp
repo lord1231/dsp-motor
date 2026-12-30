@@ -149,7 +149,8 @@ struct HrtfEngine::Impl {
         if (sofa == nullptr || taps == 0 || taps >= kMaxHrirTaps) return false;
 
         float position[3] = {
-            wrapAzimuth(azimuthDeg),
+            // Uygulamada +azimut sağdır; SOFA'da +azimut soldur.
+            wrapAzimuth(-azimuthDeg),
             std::clamp(elevationDeg, -40.0f, 45.0f),
             kDatasetRadiusMeters
         };
