@@ -100,7 +100,8 @@ class SpatialTestActivity : Activity() {
         root.addView(status)
         root.addView(label(
             "Bu ekran yalnızca uygulamanın ürettiği test sinyalini işler. " +
-                "Diğer uygulamaların sesine veya DspService genel ses efektlerine müdahale etmez.",
+                "Diğer uygulamaların sesine müdahale etmez. DSP servisi açıksa test sesi de " +
+                "genel ses efektlerinden geçebilir.",
             12f, Color.rgb(143, 164, 188)
         ))
         root.addView(button("Geri") { finish() })
@@ -189,6 +190,11 @@ class SpatialTestActivity : Activity() {
             isAllCaps = false
             setOnClickListener { action() }
         }
+
+    override fun onPause() {
+        processor.stop()
+        super.onPause()
+    }
 
     override fun onDestroy() {
         processor.close()
