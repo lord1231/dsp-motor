@@ -219,6 +219,7 @@ bool HrtfEngine::init(const std::string& sofaPath) {
     if (sofaPath.empty() || !impl_) return false;
     std::lock_guard<std::mutex> controlLock(impl_->controlMutex);
     impl_->isReady.store(false, std::memory_order_release);
+    impl_->publishedTaps.store(0, std::memory_order_release);
 
     if (impl_->sofa != nullptr) {
         mysofa_close(impl_->sofa);
