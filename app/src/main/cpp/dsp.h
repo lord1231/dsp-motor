@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
+#include <algorithm>
 #include <vector>
 
 namespace sonic {
@@ -31,6 +32,7 @@ public:
         b0 = n0 / d0; b1 = n1 / d0; b2 = n2 / d0; a1 = d1 / d0; a2 = d2 / d0;
         return true;
     }
+    void reset() { z1 = z2 = 0.0; }
     double process(double x) {
         const double y = b0 * x + z1;
         z1 = b1 * x - a1 * y + z2;
@@ -46,6 +48,7 @@ class LR4 {
 public:
     bool set(Type t, double fs, double f) { return a.set(t, fs, f) && b.set(t, fs, f); }
     double process(double x) { return b.process(a.process(x)); }
+    void reset() { a.reset(); b.reset(); }
 private:
     Biquad a, b;
 };
@@ -58,6 +61,7 @@ public:
         d = samples > 0 ? samples : 0;  // NaN de 0 olur
         if (d > buf.size() - 2) d = static_cast<double>(buf.size() - 2);
     }
+    void reset() { std::fill(buf.begin(), buf.end(), 0.0); pos = 0; }
     double process(double x) {
         const size_t n = buf.size(), i = static_cast<size_t>(d);
         const double f = d - i;
@@ -77,6 +81,7 @@ struct Band {
     bool invert = false;
     Delay delay;
     double process(double x) { return delay.process(x) * (invert ? -gain : gain); }
+    void reset() { delay.reset(); }
 };
 
 // 3 yollu crossover: sub / midbass / ust
@@ -90,6 +95,7 @@ public:
                lp2.set(Type::LowPass, fs, f2) && hp2.set(Type::HighPass, fs, f2) &&
                comp.set(Type::AllPass, fs, f2);  // sub yolunun faz telafisi
     }
+    void reset() { sub.reset(); mid.reset(); high.reset(); lp1.reset(); hp1.reset(); lp2.reset(); hp2.reset(); comp.reset(); }
     double process(double x) {
         const double low = comp.process(lp1.process(x)), rest = hp1.process(x);
         return sub.process(low) + mid.process(lp2.process(rest)) + high.process(hp2.process(rest));

@@ -1,6 +1,8 @@
 #include "hrtf_engine.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <mutex>
@@ -17,7 +19,7 @@ namespace {
 constexpr float kPi = 3.14159265358979323846f;
 constexpr float kDatasetRadiusMeters = 1.4f;
 constexpr float kVirtualSpeakerHalfAngle = 30.0f;
-constexpr std::uint32_t kCrossfadeFrames = 2400;  // 50 ms at 48 kHz
+constexpr std::uint32_t kCrossfadeFrames = 480;  // 10 ms at 48 kHz
 
 struct FilterBank {
     HrirFilter leftSpeaker;
@@ -78,9 +80,10 @@ private:
 };
 
 float wrapAzimuth(float degrees) noexcept {
-    while (degrees > 180.0f) degrees -= 360.0f;
-    while (degrees < -180.0f) degrees += 360.0f;
-    return degrees;
+    if (!std::isfinite(degrees)) return 0.0f;
+    degrees = std::fmod(degrees + 180.0f, 360.0f);
+    if (degrees < 0.0f) degrees += 360.0f;
+    return degrees - 180.0f;
 }
 
 bool finiteFilter(const float* values, std::size_t count) noexcept {
@@ -124,18 +127,26 @@ bool addDelay(const float* source, std::size_t sourceTaps, float delaySeconds,
 }  // namespace
 
 struct HrtfEngine::Impl {
+    enum BankState : int { Free = 0, Writing = 1, Ready = 2, Active = 3, Fading = 4 };
     MYSOFA_EASY* sofa = nullptr;
-    std::size_t taps = 0;
-    FilterBank active;
-    FilterBank previous;
-    mutable std::mutex filterMutex;
-    std::uint32_t fadeRemaining = 0;
-    std::uint64_t filterRevision = 0;
-    bool crossfade = true;
-    float azimuth = 0.0f;
-    float elevation = 0.0f;
+    std::size_t taps = 0; // Control-thread only; never read by process().
+    std::array<FilterBank, 3> banks{};
+    std::array<std::atomic<int>, 3> bankStates{};
+    std::atomic<int> readyBank{-1};
+    std::atomic<bool> isReady{false};
+    std::atomic<bool> crossfade{true};
+    std::atomic<std::size_t> publishedTaps{0};
+    std::mutex controlMutex;
+    std::chrono::steady_clock::time_point lastPositionUpdate{};
+    int audioActive = -1;       // Audio-thread owned.
+    int audioPrevious = -1;     // Audio-thread owned.
+    std::uint32_t fadeRemaining = 0; // Audio-thread owned.
     FirHistory leftInput;
     FirHistory rightInput;
+
+    Impl() {
+        for (auto& state : bankStates) state.store(Free, std::memory_order_relaxed);
+    }
 
     ~Impl() {
         if (sofa != nullptr) {
@@ -206,6 +217,9 @@ HrtfEngine::~HrtfEngine() = default;
 
 bool HrtfEngine::init(const std::string& sofaPath) {
     if (sofaPath.empty() || !impl_) return false;
+    std::lock_guard<std::mutex> controlLock(impl_->controlMutex);
+    impl_->isReady.store(false, std::memory_order_release);
+    impl_->publishedTaps.store(0, std::memory_order_release);
 
     if (impl_->sofa != nullptr) {
         mysofa_close(impl_->sofa);
@@ -240,15 +254,17 @@ bool HrtfEngine::init(const std::string& sofaPath) {
         return false;
     }
 
-    {
-        std::lock_guard<std::mutex> lock(impl_->filterMutex);
-        impl_->active = center;
-        impl_->previous = center;
-        impl_->fadeRemaining = 0;
-        impl_->azimuth = 0.0f;
-        impl_->elevation = 0.0f;
-        ++impl_->filterRevision;
-    }
+    impl_->banks[0] = center;
+    impl_->bankStates[0].store(Impl::Active, std::memory_order_release);
+    impl_->bankStates[1].store(Impl::Free, std::memory_order_release);
+    impl_->bankStates[2].store(Impl::Free, std::memory_order_release);
+    impl_->readyBank.store(-1, std::memory_order_release);
+    impl_->audioActive = 0;
+    impl_->audioPrevious = -1;
+    impl_->fadeRemaining = 0;
+    impl_->publishedTaps.store(impl_->taps, std::memory_order_release);
+    impl_->lastPositionUpdate = std::chrono::steady_clock::time_point{};
+    impl_->isReady.store(true, std::memory_order_release);
     return true;
 }
 
@@ -260,40 +276,73 @@ bool HrtfEngine::setPosition(float azimuthDeg, float elevationDeg) noexcept {
         return false;
     }
 
-    FilterBank next{};
-    if (!impl_->buildBank(azimuthDeg, elevationDeg, next)) return false;
+    std::lock_guard<std::mutex> lock(impl_->controlMutex);
+    const auto now = std::chrono::steady_clock::now();
+    if (impl_->lastPositionUpdate.time_since_epoch().count() != 0 &&
+        now - impl_->lastPositionUpdate < std::chrono::milliseconds(10)) {
+        return false; // Bound expensive SOFA interpolation/update frequency.
+    }
 
-    std::lock_guard<std::mutex> lock(impl_->filterMutex);
-    impl_->previous = impl_->active;
-    impl_->active = next;
-    impl_->azimuth = azimuthDeg;
-    impl_->elevation = elevationDeg;
-    impl_->fadeRemaining = impl_->crossfade ? kCrossfadeFrames : 0;
-    ++impl_->filterRevision;
+    int slot = -1;
+    for (int i = 0; i < 3; ++i) {
+        int expected = Impl::Free;
+        if (impl_->bankStates[static_cast<std::size_t>(i)].compare_exchange_strong(
+                expected, Impl::Writing, std::memory_order_acq_rel)) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) return false; // Audio thread still owns the available banks.
+
+    FilterBank next{};
+    if (!impl_->buildBank(azimuthDeg, elevationDeg, next)) {
+        impl_->bankStates[static_cast<std::size_t>(slot)].store(Impl::Free, std::memory_order_release);
+        return false;
+    }
+
+    impl_->banks[static_cast<std::size_t>(slot)] = next;
+    impl_->bankStates[static_cast<std::size_t>(slot)].store(Impl::Ready, std::memory_order_release);
+    const int superseded = impl_->readyBank.exchange(slot, std::memory_order_acq_rel);
+    if (superseded >= 0) {
+        impl_->bankStates[static_cast<std::size_t>(superseded)].store(Impl::Free, std::memory_order_release);
+    }
+    impl_->lastPositionUpdate = now;
     return true;
 }
 
 void HrtfEngine::process(const float* inStereo, float* outStereo,
                          std::size_t frames) noexcept {
     if (inStereo == nullptr || outStereo == nullptr || frames == 0) return;
-    if (!ready()) {
+    if (!ready() || impl_->audioActive < 0) {
         if (inStereo != outStereo) {
             std::memcpy(outStereo, inStereo, frames * 2 * sizeof(float));
         }
         return;
     }
 
-    FilterBank active{};
-    FilterBank previous{};
-    std::uint32_t localFade = 0;
-    std::uint64_t revision = 0;
-    {
-        std::lock_guard<std::mutex> lock(impl_->filterMutex);
-        active = impl_->active;
-        previous = impl_->previous;
-        localFade = impl_->fadeRemaining;
-        revision = impl_->filterRevision;
+    // No mutex, allocation, or shared-pointer destruction occurs on the audio thread.
+    if (impl_->fadeRemaining == 0) {
+        const int next = impl_->readyBank.exchange(-1, std::memory_order_acq_rel);
+        if (next >= 0) {
+            impl_->audioPrevious = impl_->audioActive;
+            impl_->bankStates[static_cast<std::size_t>(impl_->audioPrevious)].store(
+                Impl::Fading, std::memory_order_release);
+            impl_->audioActive = next;
+            impl_->bankStates[static_cast<std::size_t>(next)].store(
+                Impl::Active, std::memory_order_release);
+            impl_->fadeRemaining = impl_->crossfade.load(std::memory_order_acquire)
+                ? kCrossfadeFrames : 0;
+            if (impl_->fadeRemaining == 0) {
+                impl_->bankStates[static_cast<std::size_t>(impl_->audioPrevious)].store(
+                    Impl::Free, std::memory_order_release);
+                impl_->audioPrevious = -1;
+            }
+        }
     }
+
+    const FilterBank& active = impl_->banks[static_cast<std::size_t>(impl_->audioActive)];
+    const FilterBank* previous = impl_->audioPrevious >= 0
+        ? &impl_->banks[static_cast<std::size_t>(impl_->audioPrevious)] : nullptr;
 
     for (std::size_t frame = 0; frame < frames; ++frame) {
         const float inputLeft = std::isfinite(inStereo[frame * 2])
@@ -305,39 +354,33 @@ void HrtfEngine::process(const float* inStereo, float* outStereo,
 
         float wetLeft = 0.0f;
         float wetRight = 0.0f;
-        Impl::renderFrame(impl_->leftInput, impl_->rightInput,
-                          active, wetLeft, wetRight);
+        Impl::renderFrame(impl_->leftInput, impl_->rightInput, active, wetLeft, wetRight);
 
-        if (localFade > 0) {
-            float dryOldLeft = 0.0f;
-            float dryOldRight = 0.0f;
-            Impl::renderFrame(impl_->leftInput, impl_->rightInput,
-                              previous, dryOldLeft, dryOldRight);
+        if (previous != nullptr && impl_->fadeRemaining > 0) {
+            float oldLeft = 0.0f;
+            float oldRight = 0.0f;
+            Impl::renderFrame(impl_->leftInput, impl_->rightInput, *previous, oldLeft, oldRight);
             const float alpha = 1.0f -
-                static_cast<float>(localFade) / static_cast<float>(kCrossfadeFrames);
-            outStereo[frame * 2] = dryOldLeft + (wetLeft - dryOldLeft) * alpha;
-            outStereo[frame * 2 + 1] =
-                dryOldRight + (wetRight - dryOldRight) * alpha;
-            --localFade;
+                static_cast<float>(impl_->fadeRemaining) / static_cast<float>(kCrossfadeFrames);
+            outStereo[frame * 2] = oldLeft + (wetLeft - oldLeft) * alpha;
+            outStereo[frame * 2 + 1] = oldRight + (wetRight - oldRight) * alpha;
+            --impl_->fadeRemaining;
+            if (impl_->fadeRemaining == 0) {
+                impl_->bankStates[static_cast<std::size_t>(impl_->audioPrevious)].store(
+                    Impl::Free, std::memory_order_release);
+                impl_->audioPrevious = -1;
+                previous = nullptr;
+            }
         } else {
             outStereo[frame * 2] = wetLeft;
             outStereo[frame * 2 + 1] = wetRight;
-        }
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(impl_->filterMutex);
-        if (revision == impl_->filterRevision) {
-            impl_->fadeRemaining = localFade;
         }
     }
 }
 
 void HrtfEngine::setCrossfade(bool enable) noexcept {
     if (!impl_) return;
-    std::lock_guard<std::mutex> lock(impl_->filterMutex);
-    impl_->crossfade = enable;
-    if (!enable) impl_->fadeRemaining = 0;
+    impl_->crossfade.store(enable, std::memory_order_release);
 }
 
 void HrtfEngine::reset() noexcept {
@@ -347,11 +390,11 @@ void HrtfEngine::reset() noexcept {
 }
 
 bool HrtfEngine::ready() const noexcept {
-    return impl_ != nullptr && impl_->sofa != nullptr && impl_->taps > 0;
+    return impl_ != nullptr && impl_->isReady.load(std::memory_order_acquire);
 }
 
 std::size_t HrtfEngine::filterLength() const noexcept {
-    return impl_ == nullptr ? 0 : impl_->taps;
+    return impl_ == nullptr ? 0 : impl_->publishedTaps.load(std::memory_order_acquire);
 }
 
 }  // namespace DspMotor::Spatial
