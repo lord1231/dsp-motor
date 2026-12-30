@@ -131,8 +131,8 @@ class AutoEqActivity : Activity() {
                 done("$name miksere yüklendi")
             }
             .setNeutralButton("33 bant EQ (daha hassas)") { _, _ ->
-                prefs().edit().putString("gains", EqMath.encode(gains)).putInt("preamp", 0)
-                    .putBoolean("mix_on", false).apply()
+                prefs().edit().putString("gains", EqMath.encode(gains)).remove("mix")
+                    .putInt("preamp", 0).putBoolean("mix_on", false).apply()
                 done("$name 33 bant EQ'ya yüklendi")
             }
             .setNegativeButton("Vazgeç", null)
