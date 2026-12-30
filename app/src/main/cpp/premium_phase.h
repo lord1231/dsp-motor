@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <vector>
@@ -17,9 +18,9 @@ struct PhaseFrame {
 class StereoPhaseAligner {
 public:
     explicit StereoPhaseAligner(std::size_t maxDelaySamples = 4096)
-        : leftBuffer_(maxDelaySamples < 2 ? 2 : maxDelaySamples + 2, 0.0f),
-          rightBuffer_(maxDelaySamples < 2 ? 2 : maxDelaySamples + 2, 0.0f),
-          maxDelaySamples_(static_cast<double>(maxDelaySamples < 2 ? 0 : maxDelaySamples)) {}
+        : leftBuffer_(std::max<std::size_t>(1, maxDelaySamples) + 2, 0.0f),
+          rightBuffer_(std::max<std::size_t>(1, maxDelaySamples) + 2, 0.0f),
+          maxDelaySamples_(static_cast<double>(std::max<std::size_t>(1, maxDelaySamples))) {}
 
     bool configure(double leftDelaySamples,
                    double rightDelaySamples,
