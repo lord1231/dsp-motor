@@ -89,6 +89,9 @@ class DspService : Service() {
         val mixing = p.getBoolean("mix_on", false) && (!p.getBoolean("mix_bt", false) || bluetooth())
         val total = Mix.combine(gains, Mix.decode(p.getString("mix", null)),
             if (mixing) p.getInt("mix_amount", 100) else 0)
+        check(total.size == EqMath.CENTERS.size) {
+            "DSP EQ band count mismatch: expected ${EqMath.CENTERS.size}, got ${total.size}"
+        }
         val fx = dsp ?: create().also { dsp = it }
         val input = Mix.inputGain(p.getInt("preamp", 0), total, p.getBoolean("auto", true))
         val (left, right) = Extras.balance(p.getInt("balance", 0))
@@ -158,8 +161,10 @@ class DspService : Service() {
 
     companion object {
         const val STOP = "com.ornek.dsp.STOP"
+        @Volatile
         var active = false
             private set
+        @Volatile
         var note = ""
             private set
     }
