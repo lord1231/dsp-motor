@@ -32,6 +32,15 @@ int main(int argc,char** argv){
  engine.setCrossfade(false);engine.reset();std::fill(input.begin(),input.end(),0.0f);
  engine.process(input.data(),output.data(),512);
  for(float v:output)check(std::abs(v)<1e-7f,"reset clears convolution history");
+ // Yön denetimi: +90 sağ kulakta, -90 sol kulakta daha güçlü olmalı.
+ for(float az:{90.0f,-90.0f}){
+  check(engine.setPosition(az,0.0f),"direction");
+  engine.reset();std::fill(input.begin(),input.end(),0.0f);input[0]=input[1]=1.0f;
+  engine.process(input.data(),output.data(),512);
+  float l=0.0f,r=0.0f;
+  for(std::size_t i=0;i<512;++i){l+=output[2*i]*output[2*i];r+=output[2*i+1]*output[2*i+1];}
+  check(az>0.0f?r>l:l>r,"left/right orientation");
+ }
  std::cout<<"HRTF SOFA load, impulse, steering and reset tests passed\n";
  return 0;
 }
