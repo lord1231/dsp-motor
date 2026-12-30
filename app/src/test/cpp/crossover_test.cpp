@@ -48,6 +48,8 @@ int main() {
         require(branch.configure(true, cfg), "Butterworth slope accepted");
         require(branch.sectionCount() == static_cast<std::size_t>(static_cast<int>(slope) / 12),
                 "section count matches slope");
+        require(std::abs(responseDb(true, cfg, cfg.cutoffHz) + 3.0103) < 0.15,
+                "Butterworth is -3 dB at cutoff");
     }
 
     cfg.shape = Shape::LinkwitzRiley;
