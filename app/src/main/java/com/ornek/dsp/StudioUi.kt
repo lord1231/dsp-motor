@@ -136,30 +136,68 @@ class StudioUi(private val activity: Activity, private val prefs: SharedPreferen
 
     private fun equalizer(p: LinearLayout) {
         val g = gains()
-        val c = card(p, "33 Bant Grafik EQ")
-        // 3 sıra x 11 bant: yana kaydırma gerekmez
-        EqMath.CENTERS.indices.chunked(11).forEach { indices ->
-            val row = LinearLayout(activity)
-            indices.forEach { i ->
-                val col = column()
-                val db = text("${g[i]}", 11f, BLUE).apply { gravity = Gravity.CENTER }
-                col.addView(db)
-                col.addView(Fader(activity, g[i], EqMath.LIMIT) {
-                    g[i] = it
-                    db.text = "$it"
-                    save { putString("gains", EqMath.encode(g)) }
-                }, LinearLayout.LayoutParams(-1, dp(160)))
-                val f = EqMath.CENTERS[i]
-                val name = if (f >= 1000) "${f / 1000}k" else "$f"
-                col.addView(text(name.replace(".0", ""), 9f, DIM).apply { gravity = Gravity.CENTER })
-                row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
-            }
-            c.addView(row)
+        val panel = column().apply {
+            background = box(Color.rgb(65, 78, 91), Color.rgb(8, 13, 20))
+            setPadding(dp(10), dp(10), dp(10), dp(12))
         }
-        val actions = LinearLayout(activity)
-        chip(actions, "Düzleştir", false) { save { remove("gains") }; render() }
-        chip(actions, "Sıfırla", false) { save { remove("gains").remove("preamp") }; render() }
-        p.addView(actions)
+        val heading = LinearLayout(activity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+        }
+        heading.addView(text("▥  33 BANT GRAFİK EQ", 17f, Color.WHITE),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(text("±12 dB", 12f, BLUE))
+        panel.addView(heading)
+        panel.addView(text("PROFESYONEL STÜDYO EQUALIZER  •  12.5 Hz – 20 kHz",
+            10f, DIM).apply { setPadding(0, dp(5), 0, dp(8)) })
+
+        val scale = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        scale.addView(text("+12\n +6\n  0\n -6\n-12 dB", 10f, DIM).apply {
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(dp(34), dp(190)))
+        val horizontal = HorizontalScrollView(activity).apply {
+            isHorizontalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val strips = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        }
+        EqMath.CENTERS.indices.forEach { i ->
+            val strip = column().apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                background = box(Color.rgb(35, 48, 62), Color.rgb(13, 20, 29))
+                setPadding(dp(3), dp(5), dp(3), dp(5))
+            }
+            val db = text(String.format(java.util.Locale.US, "%.1f", g[i].toFloat()),
+                10f, Color.rgb(0, 205, 255)).apply { gravity = Gravity.CENTER }
+            strip.addView(db, LinearLayout.LayoutParams(-1, dp(22)))
+            strip.addView(StudioEqFader(activity, g[i], EqMath.LIMIT, i) {
+                g[i] = it
+                db.text = String.format(java.util.Locale.US, "%.1f", it.toFloat())
+                save { putString("gains", EqMath.encode(g)) }
+            }, LinearLayout.LayoutParams(dp(42), dp(154)))
+            val hz = EqMath.CENTERS[i]
+            val label = if (hz >= 1000) {
+                val khz = hz / 1000f
+                if (khz % 1f == 0f) "${khz.toInt()}k" else "${khz}k"
+            } else hz.toString()
+            strip.addView(text(label, 9f, Color.LTGRAY).apply {
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(-1, dp(24)))
+            strips.addView(strip, LinearLayout.LayoutParams(dp(50), -2).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            })
+        }
+        horizontal.addView(strips)
+        scale.addView(horizontal, LinearLayout.LayoutParams(0, -2, 1f))
+        panel.addView(scale)
+
+        val actions = LinearLayout(activity).apply { gravity = Gravity.CENTER }
+        chip(actions, "DÜZLEŞTİR", false) { save { remove("gains") }; render() }
+        chip(actions, "SIFIRLA", false) { save { remove("gains").remove("preamp") }; render() }
+        panel.addView(actions)
+        p.addView(panel, spaced())
     }
 
     private fun dynamics(p: LinearLayout) {
@@ -272,5 +310,93 @@ class StudioUi(private val activity: Activity, private val prefs: SharedPreferen
         s.isChecked = on
         s.setOnCheckedChangeListener { _, value -> change(value) }
         parent.addView(s)
+    }
+}
+
+
+/** Stüdyo mikseri görünümünde, yalnızca EQ ekranında kullanılan dikey sürgü. */
+private class StudioEqFader(
+    context: Context,
+    private var value: Int,
+    private val steps: Int,
+    private val band: Int,
+    private val onChange: (Int) -> Unit
+) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val density = resources.displayMetrics.density
+    private var downY = 0f
+    private var downValue = 0
+    private val colors = intArrayOf(
+        Color.rgb(0, 190, 255), Color.rgb(0, 205, 230), Color.rgb(0, 220, 170),
+        Color.rgb(60, 220, 90), Color.rgb(180, 220, 30), Color.rgb(255, 190, 20),
+        Color.rgb(255, 115, 35), Color.rgb(255, 55, 80), Color.rgb(225, 55, 190),
+        Color.rgb(150, 80, 255), Color.rgb(70, 150, 255)
+    )
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val x = width / 2f
+        val top = 8f * density
+        val bottom = height - 8f * density
+        val trackHeight = bottom - top
+        val center = top + trackHeight / 2f
+        val knobY = top + trackHeight * (steps - value) / (2f * steps)
+        val accent = colors[(band * colors.size / 33).coerceIn(0, colors.lastIndex)]
+
+        paint.color = Color.rgb(3, 7, 12)
+        canvas.drawRoundRect(x - 7f * density, top, x + 7f * density,
+            bottom, 7f * density, 7f * density, paint)
+        paint.color = Color.rgb(60, 73, 87)
+        paint.strokeWidth = density
+        for (tick in 0..8) {
+            val y = top + trackHeight * tick / 8f
+            canvas.drawLine(x - 13f * density, y, x - 9f * density, y, paint)
+        }
+        paint.color = accent
+        paint.strokeWidth = 3f * density
+        canvas.drawLine(x, center, x, knobY, paint)
+        paint.color = Color.argb(90, Color.red(accent), Color.green(accent), Color.blue(accent))
+        canvas.drawRoundRect(x - 2f * density, top, x + 2f * density,
+            bottom, 2f * density, 2f * density, paint)
+        paint.color = Color.rgb(190, 202, 214)
+        canvas.drawRoundRect(x - 12f * density, knobY - 7f * density,
+            x + 12f * density, knobY + 7f * density,
+            3f * density, 3f * density, paint)
+        paint.color = Color.rgb(35, 43, 52)
+        paint.strokeWidth = 1.5f * density
+        canvas.drawLine(x - 8f * density, knobY, x + 8f * density, knobY, paint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                downY = event.y
+                downValue = value
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val usable = (height - 16f * density).coerceAtLeast(1f)
+                val perStep = usable / (2f * steps)
+                val next = (downValue + ((downY - event.y) / perStep).roundToInt())
+                    .coerceIn(-steps, steps)
+                if (next != value) {
+                    value = next
+                    invalidate()
+                    onChange(next)
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                performClick()
+                return true
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
     }
 }
