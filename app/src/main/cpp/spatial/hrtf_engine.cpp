@@ -144,6 +144,10 @@ struct HrtfEngine::Impl {
     FirHistory leftInput;
     FirHistory rightInput;
 
+    Impl() {
+        for (auto& state : bankStates) state.store(Free, std::memory_order_relaxed);
+    }
+
     ~Impl() {
         if (sofa != nullptr) {
             mysofa_close(sofa);
