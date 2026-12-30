@@ -8,6 +8,9 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
  * Native SOFA-backed binaural renderer.
@@ -26,6 +29,9 @@ class SpatialProcessor : AutoCloseable {
     }
 
     private val nativeHandle = AtomicLong(0L)
+    // Motor, ses ya da konum iş parçacığı kullanırken silinmesin
+    private val lifecycle = ReentrantReadWriteLock()
+    @Volatile private var closed = false
 
     private external fun nativeCreate(sofaPath: String): Long
     private external fun nativeSetPosition(handle: Long, azimuth: Float, elevation: Float): Boolean
@@ -40,6 +46,7 @@ class SpatialProcessor : AutoCloseable {
     @Synchronized
     @Throws(IOException::class)
     fun initialize(context: Context): Boolean {
+        if (closed) return false
         if (nativeHandle.get() != 0L) return true
         val sofaFile = materializeSofa(context.applicationContext)
         val handle = nativeCreate(sofaFile.absolutePath)
@@ -48,17 +55,18 @@ class SpatialProcessor : AutoCloseable {
         return true
     }
 
-    fun setPosition(azimuthDegrees: Float, elevationDegrees: Float): Boolean {
-        val handle = nativeHandle.get()
-        if (handle == 0L) return false
-        return nativeSetPosition(handle, azimuthDegrees, elevationDegrees)
-    }
+    fun setPosition(azimuthDegrees: Float, elevationDegrees: Float): Boolean =
+        lifecycle.read {
+            val handle = nativeHandle.get()
+            handle != 0L && nativeSetPosition(handle, azimuthDegrees, elevationDegrees)
+        }
 
     fun process(input: FloatArray, output: FloatArray, frames: Int): Boolean {
         if (frames <= 0 || input.size < frames * 2 || output.size < frames * 2) return false
-        val handle = nativeHandle.get()
-        if (handle == 0L) return false
-        return nativeProcess(handle, input, output, frames)
+        return lifecycle.read {
+            val handle = nativeHandle.get()
+            handle != 0L && nativeProcess(handle, input, output, frames)
+        }
     }
 
     val isReady: Boolean
@@ -66,8 +74,11 @@ class SpatialProcessor : AutoCloseable {
 
     @Synchronized
     override fun close() {
-        val handle = nativeHandle.getAndSet(0L)
-        if (handle != 0L) nativeDestroy(handle)
+        closed = true
+        lifecycle.write {
+            val handle = nativeHandle.getAndSet(0L)
+            if (handle != 0L) nativeDestroy(handle)
+        }
     }
 
     private fun materializeSofa(context: Context): File {

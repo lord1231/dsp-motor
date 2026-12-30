@@ -7,10 +7,11 @@ Hedef: Redmi Note 12 Pro, Android 13.
 - 15 hazır preset
 - 3 bantlı kompresör, sınırlayıcı
 - Ayarların kaydedilmesi, sabit imza, birim testleri
+- HRTF (MIT KEMAR) test ekranı: yalnızca uygulamanın ürettiği test sinyali
 - Kullanıcı telefonda çalıştığını bildirdi; madde madde cihaz testi ve ölçüm yapılmadı
 
 ## Uygulamaya bağlı olmayanlar
-- C++ kodları (crossover, FIR, biquad, FFT/RMS): JNI ve uygulama içi oynatıcı yok
+- C++ kodları (crossover, FIR, biquad, FFT/RMS, premium modülleri): uygulamaya bağlı değil. JNI yalnızca HRTF test ekranında kullanılıyor
 - Tekrarlanan filtre kodları tek sürüme indirilmeli
 
 ## Bilinen sınırlar

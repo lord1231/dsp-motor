@@ -1,0 +1,16 @@
+package com.ornek.dsp
+
+/** Yedekteki her anahtarın beklenen türünü denetler. */
+object BackupRules {
+    private val INTS = setOf("preamp", "comp", "ceiling", "balance", "bass", "virt", "mix_amount")
+    private val BOOLEANS = setOf("auto", "limiter", "mix_on", "mix_bt")
+    private val STRINGS = setOf("gains", "mix", "my_names", "mix_names")
+
+    /** Bilinmeyen anahtarın türü denetlenmez. */
+    fun isValid(key: String, value: Any): Boolean = when {
+        key in INTS -> value is Int
+        key in BOOLEANS -> value is Boolean
+        key in STRINGS || key.startsWith("my:") || key.startsWith("mix:") -> value is String
+        else -> true
+    }
+}

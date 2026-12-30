@@ -78,7 +78,9 @@ class BackupActivity : Activity() {
         val values = json.getJSONObject("values")
         val editor = prefs.edit().clear()
         values.keys().forEach { key ->
-            when (val value = values.get(key)) {
+            val value = values.get(key)
+            require(BackupRules.isValid(key, value)) { key }
+            when (value) {
                 is Int -> editor.putInt(key, value)
                 is Boolean -> editor.putBoolean(key, value)
                 is String -> editor.putString(key, value)

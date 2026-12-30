@@ -37,6 +37,9 @@ class ExtrasActivity : Activity() {
                 true
             }
         }
+        button("3D ses testi (HRTF)") {
+            startActivity(Intent(this, SpatialTestActivity::class.java))
+        }
         title("Kulaklık profili")
         button("AutoEQ GraphicEQ dosyası seç") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)

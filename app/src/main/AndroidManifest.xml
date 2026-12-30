@@ -8,14 +8,6 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <application android:label="DSP Motor" android:icon="@drawable/ic_dsp"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-        <activity android:name=".SpatialTestActivity"
-            android:exported="true"
-            android:label="DSP Motor Spatial Audio">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -27,6 +19,8 @@
         <activity android:name=".CatalogActivity" android:exported="false" />
         <activity android:name=".AutoEqActivity" android:exported="false" />
         <activity android:name=".BackupActivity" android:exported="false" />
+        <activity android:name=".SpatialTestActivity" android:exported="false"
+            android:label="DSP Motor Spatial Audio" />
         <service android:name=".DspService" android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
