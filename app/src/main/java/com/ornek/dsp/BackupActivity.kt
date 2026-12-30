@@ -43,8 +43,9 @@ class BackupActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        val uri = data?.data ?: return
+        if (requestCode != SAVE && requestCode != LOAD) return
         if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
         val message = try {
             if (requestCode == SAVE) {
                 contentResolver.openOutputStream(uri, "wt")!!.use {
