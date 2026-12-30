@@ -1,0 +1,11 @@
+.gradle/
+build/
+.cxx/
+local.properties
+.idea/
+*.iml
+*.apk
+*.p12
+*.jks
+*.keystore
+app/src/main/assets/hrtf/*.sofa
