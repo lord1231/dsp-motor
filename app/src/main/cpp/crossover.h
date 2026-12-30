@@ -9,7 +9,7 @@
 namespace sonic::crossover {
 
 enum class Shape { Butterworth, LinkwitzRiley };
-enum class Slope { Db12 = 12, Db24 = 24 };
+enum class Slope { Db12 = 12, Db24 = 24, Db36 = 36, Db48 = 48 };
 
 struct Config {
     double sampleRate = 48000.0;
@@ -61,16 +61,16 @@ public:
 
     bool configure(bool lowPass, const Config& config) noexcept {
         const int slope = static_cast<int>(config.slope);
-        if (slope != 12 && slope != 24) return false;
+        if (slope != 12 && slope != 24 && slope != 36 && slope != 48) return false;
         if (config.shape == Shape::LinkwitzRiley && slope != 24) return false;
 
         const std::size_t count = static_cast<std::size_t>(slope / 12);
         for (std::size_t i = 0; i < count; ++i) {
-            // LR4 uses two Q=0.7071 sections. A true 4th-order
-            // Butterworth uses the two pole-pair Q values below.
+            // LR4 uses two Q=0.7071 sections. An order-2N Butterworth
+            // uses one Q per pole pair: 1 / (2 cos((2i + 1) pi / 4N)).
             double q = 0.7071067811865476;
-            if (config.shape == Shape::Butterworth && slope == 24) {
-                q = (i == 0) ? 0.541196100146197 : 1.306562964876377;
+            if (config.shape == Shape::Butterworth) {
+                q = 0.5 / std::cos((2.0 * i + 1.0) * 3.14159265358979323846 / (4.0 * count));
             }
             if (!sections_[i].configure(lowPass, config.sampleRate,
                                         config.cutoffHz, q)) return false;
