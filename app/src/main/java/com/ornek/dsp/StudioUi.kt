@@ -1,5 +1,7 @@
 package com.ornek.dsp
 
+import android.view.ViewConfiguration
+import kotlin.math.abs
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -324,7 +326,10 @@ private class StudioEqFader(
 ) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val density = resources.displayMetrics.density
+    private var downX = 0f
     private var downY = 0f
+    private var dragging = false
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downValue = 0
     private val colors = intArrayOf(
         Color.rgb(0, 190, 255), Color.rgb(0, 205, 230), Color.rgb(0, 220, 170),
@@ -371,11 +376,24 @@ private class StudioEqFader(
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
+                downX = event.x
                 downY = event.y
+                dragging = false
                 downValue = value
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (!dragging) {
+                    val dx = abs(event.x - downX)
+                    val dy = abs(event.y - downY)
+                    if (dx <= slop && dy <= slop) return true
+                    if (dx > dy) {
+                        // Yatay hareket: bant listesini kaydırmaya bırak.
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        return true
+                    }
+                    dragging = true
+                }
                 val usable = (height - 16f * density).coerceAtLeast(1f)
                 val perStep = usable / (2f * steps)
                 val next = (downValue + ((downY - event.y) / perStep).roundToInt())

@@ -27,6 +27,10 @@ int main(int argc,char** argv){
  check(engine.setPosition(-90.0f,0.0f),"left direction");
  engine.process(input.data(),output.data(),512);
  for(float v:output)check(std::isfinite(v),"finite left output");
+ // Fade sürerken art arda gelen her yön kabul edilmeli (kaydırıcı).
+ check(engine.setPosition(10.0f,0.0f),"rapid update 1");
+ engine.process(input.data(),output.data(),64);
+ for(float az=20.0f;az<=80.0f;az+=10.0f)check(engine.setPosition(az,0.0f),"rapid updates");
  check(!engine.setPosition(181.0f,0.0f),"reject invalid azimuth");
  check(!engine.setPosition(0.0f,46.0f),"reject invalid elevation");
  engine.setCrossfade(false);engine.reset();std::fill(input.begin(),input.end(),0.0f);

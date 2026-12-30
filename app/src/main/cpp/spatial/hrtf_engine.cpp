@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <mutex>
@@ -137,7 +136,6 @@ struct HrtfEngine::Impl {
     std::atomic<bool> crossfade{true};
     std::atomic<std::size_t> publishedTaps{0};
     std::mutex controlMutex;
-    std::chrono::steady_clock::time_point lastPositionUpdate{};
     int audioActive = -1;       // Audio-thread owned.
     int audioPrevious = -1;     // Audio-thread owned.
     std::uint32_t fadeRemaining = 0; // Audio-thread owned.
@@ -263,7 +261,6 @@ bool HrtfEngine::init(const std::string& sofaPath) {
     impl_->audioPrevious = -1;
     impl_->fadeRemaining = 0;
     impl_->publishedTaps.store(impl_->taps, std::memory_order_release);
-    impl_->lastPositionUpdate = std::chrono::steady_clock::time_point{};
     impl_->isReady.store(true, std::memory_order_release);
     return true;
 }
@@ -277,12 +274,6 @@ bool HrtfEngine::setPosition(float azimuthDeg, float elevationDeg) noexcept {
     }
 
     std::lock_guard<std::mutex> lock(impl_->controlMutex);
-    const auto now = std::chrono::steady_clock::now();
-    if (impl_->lastPositionUpdate.time_since_epoch().count() != 0 &&
-        now - impl_->lastPositionUpdate < std::chrono::milliseconds(10)) {
-        return false; // Bound expensive SOFA interpolation/update frequency.
-    }
-
     int slot = -1;
     for (int i = 0; i < 3; ++i) {
         int expected = Impl::Free;
@@ -292,7 +283,13 @@ bool HrtfEngine::setPosition(float azimuthDeg, float elevationDeg) noexcept {
             break;
         }
     }
-    if (slot < 0) return false; // Audio thread still owns the available banks.
+    if (slot < 0) {
+        // Audio owns two banks during a fade. Take back the unconsumed one so
+        // the newest position always wins.
+        slot = impl_->readyBank.exchange(-1, std::memory_order_acq_rel);
+        if (slot < 0) return false;
+        impl_->bankStates[static_cast<std::size_t>(slot)].store(Impl::Writing, std::memory_order_release);
+    }
 
     FilterBank next{};
     if (!impl_->buildBank(azimuthDeg, elevationDeg, next)) {
@@ -306,7 +303,6 @@ bool HrtfEngine::setPosition(float azimuthDeg, float elevationDeg) noexcept {
     if (superseded >= 0) {
         impl_->bankStates[static_cast<std::size_t>(superseded)].store(Impl::Free, std::memory_order_release);
     }
-    impl_->lastPositionUpdate = now;
     return true;
 }
 
