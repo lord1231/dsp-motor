@@ -31,6 +31,8 @@ object EqPresets {
             0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0),
         preset("natural", "Natural", "Hafif ve dengeli ton düzenlemesi.",
             0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0),
+        preset("analog_warm", "Analog Sıcak", "Dolgun bas, yumuşatılmış sertlik ve hafif parlaklık.",
+            0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,0,1,1,0),
         preset("bass_boost", "Bass Boost", "Kontrollü bas vurgusu ve dengeli üst frekanslar.",
             0,1,2,3,3,4,4,4,3,3,2,2,1,1,0,0,-1,-1,-1,0,0,0,0,0,0,0,0,0,1,1,1,1,1),
         preset("deep_bass", "Deep Bass", "Alt bas bölgesine odaklanan profil.",
