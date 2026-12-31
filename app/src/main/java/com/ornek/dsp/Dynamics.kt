@@ -20,5 +20,12 @@ object Dynamics {
     const val DEESS_BAND = 3
     val DEESS = Comp(true, 4f, -30f, 0f)
 
+    val GROUPS = listOf("Bas", "Orta", "Tiz")
+    val REVERBS = listOf("Kapalı", "Küçük oda", "Orta oda", "Büyük oda",
+        "Orta salon", "Büyük salon", "Plaka")
+
+    /** 5 işlemci bandı 3 ayar grubuna bağlanır: 2 kHz üstünün hepsi Tiz. */
+    fun group(band: Int) = minOf(band, GROUPS.lastIndex)
+
     fun ceiling(index: Int) = floatArrayOf(-1f, -3f, -6f).getOrElse(index) { -1f }
 }
