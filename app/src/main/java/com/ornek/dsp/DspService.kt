@@ -102,10 +102,15 @@ class DspService : Service() {
                 DynamicsProcessing.EqBand(true, EqMath.cutoff(i), total[i]))
         }
         val c = Dynamics.comp(p.getInt("comp", 0))
+        val deEss = p.getBoolean("deess", false)
         for (i in Dynamics.CUTOFFS.indices) {
+            val ess = deEss && i == Dynamics.DEESS_BAND
+            val b = if (ess) Dynamics.DEESS else c
+            // Kompresör açıksa de-esser bandı da aynı makyaj kazancını korur
             fx.setMbcBandAllChannelsTo(i, DynamicsProcessing.MbcBand(
-                c.on, Dynamics.CUTOFFS[i], Dynamics.ATTACK[i], Dynamics.RELEASE[i],
-                c.ratio, c.threshold, 6f, -90f, 1f, 0f, c.makeup))
+                b.on, Dynamics.CUTOFFS[i],
+                if (ess) 1f else Dynamics.ATTACK[i], if (ess) 60f else Dynamics.RELEASE[i],
+                b.ratio, b.threshold, 6f, -90f, 1f, 0f, c.makeup))
         }
         fx.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(
             true, p.getBoolean("limiter", true), 0, 1f, 60f, 10f,

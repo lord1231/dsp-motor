@@ -3,8 +3,8 @@ package com.ornek.dsp
 /** Yedekteki her anahtarın beklenen türünü denetler. */
 object BackupRules {
     private val INTS = setOf("preamp", "comp", "ceiling", "balance", "bass", "virt", "mix_amount")
-    private val BOOLEANS = setOf("auto", "limiter", "mix_on", "mix_bt")
-    private val STRINGS = setOf("gains", "mix", "my_names", "mix_names")
+    private val BOOLEANS = setOf("auto", "limiter", "mix_on", "mix_bt", "deess")
+    private val STRINGS = setOf("gains", "mix", "my_names", "mix_names", "ab_A", "ab_B")
 
     /** Bilinmeyen anahtarlar yedekten kabul edilmez. */
     fun isValid(key: String, value: Any): Boolean = when {

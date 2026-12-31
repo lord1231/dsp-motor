@@ -40,6 +40,36 @@ class ExtrasActivity : Activity() {
         button("3D ses testi (HRTF)") {
             startActivity(Intent(this, SpatialTestActivity::class.java))
         }
+        title("Tiz yumuşatma (de-esser)")
+        lateinit var deEss: Button
+        fun deEssText() = if (prefs.getBoolean("deess", false)) "De-esser: Açık" else "De-esser: Kapalı"
+        deEss = button(deEssText()) {
+            prefs.edit().putBoolean("deess", !prefs.getBoolean("deess", false)).apply()
+            deEss.text = deEssText()
+            update()
+        }
+        title("A/B karşılaştırma")
+        AbSlot.NAMES.forEach { slot ->
+            button("Şu anki ayarı kaydet: $slot") {
+                val now = AbSlot(prefs.getInt("preamp", 0),
+                    EqMath.decode(prefs.getString("gains", null)),
+                    prefs.getInt("comp", 0), prefs.getBoolean("deess", false))
+                prefs.edit().putString("ab_$slot", now.encode()).apply()
+                toast("$slot kaydedildi")
+            }
+            button("Dinle: $slot") {
+                val saved = AbSlot.decode(prefs.getString("ab_$slot", null))
+                if (saved == null) toast("$slot boş, önce kaydedin")
+                else {
+                    prefs.edit().putInt("preamp", saved.preamp)
+                        .putString("gains", EqMath.encode(saved.gains))
+                        .putInt("comp", saved.comp).putBoolean("deess", saved.deEss).apply()
+                    deEss.text = deEssText()
+                    update()
+                    toast("$slot dinleniyor")
+                }
+            }
+        }
         title("Kulaklık profili")
         button("AutoEQ GraphicEQ dosyası seç") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
