@@ -15,6 +15,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ExtrasActivity" android:exported="false" />
+        <activity android:name=".PlayerActivity" android:exported="false" />
         <activity android:name=".MixerActivity" android:exported="false" />
         <activity android:name=".CatalogActivity" android:exported="false" />
         <activity android:name=".AutoEqActivity" android:exported="false" />

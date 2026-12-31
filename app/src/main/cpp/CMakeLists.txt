@@ -41,6 +41,12 @@ if(ANDROID)
     target_link_libraries(dsp_motor_spatial PRIVATE mysofa-static z log)
     # 16 KB bellek sayfalı cihazlar için hizalama
     target_link_options(dsp_motor_spatial PRIVATE "-Wl,-z,max-page-size=16384")
+
+    # Oynatıcının DSP zinciri
+    add_library(dsp_motor_chain SHARED jni_chain.cpp)
+    target_compile_features(dsp_motor_chain PRIVATE cxx_std_17)
+    target_compile_options(dsp_motor_chain PRIVATE -O3 -Wall -Wextra)
+    target_link_options(dsp_motor_chain PRIVATE "-Wl,-z,max-page-size=16384")
 else()
     option(DSP_MOTOR_BUILD_TESTS "Build host-side HRTF tests" OFF)
     if(DSP_MOTOR_BUILD_TESTS)

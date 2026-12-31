@@ -37,6 +37,9 @@ class ExtrasActivity : Activity() {
                 true
             }
         }
+        button("Müzik çalar (yankı ve kompresör)") {
+            startActivity(Intent(this, PlayerActivity::class.java))
+        }
         button("3D ses testi (HRTF)") {
             startActivity(Intent(this, SpatialTestActivity::class.java))
         }
