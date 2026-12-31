@@ -11,6 +11,7 @@ KİM YAPTI
 Proje sahibi: lord1231. Kodlama yapay zekâ desteğiyle (Claude ve ChatGPT) yapıldı.
 
 SON DEĞİŞİKLİKLER (Ocak 2027)
+• Bütün ekranlarda ortak koyu stüdyo teması
 • Dinamik: bas, orta, tiz için elle kompresör ayarı
 • Dinamik: yankı / ortam seçimi (deneysel)
 • Müzik çalar: dosyalar için yankı ve kompresör
