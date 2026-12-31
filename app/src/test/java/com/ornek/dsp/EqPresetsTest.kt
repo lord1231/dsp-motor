@@ -6,7 +6,7 @@ import org.junit.Test
 class EqPresetsTest {
     @Test
     fun everyPresetHasThirtyThreeValidBands() {
-        assertEquals(15, EqPresets.ALL.size)
+        assertEquals(16, EqPresets.ALL.size)
         EqPresets.ALL.forEach { preset ->
             assertEquals(preset.id, 33, preset.gains.size)
             assertTrue(preset.gains.all { it in -EqMath.LIMIT..EqMath.LIMIT })
