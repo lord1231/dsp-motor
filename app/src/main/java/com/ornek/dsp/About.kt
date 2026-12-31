@@ -10,10 +10,19 @@ DSP Motor, Android için kişisel kullanıma yönelik bir ses ekolayzırıdır.
 KİM YAPTI
 Proje sahibi: lord1231. Kodlama yapay zekâ desteğiyle (Claude ve ChatGPT) yapıldı.
 
+SON DEĞİŞİKLİKLER (Ocak 2027)
+• Dinamik: bas, orta, tiz için elle kompresör ayarı
+• Dinamik: yankı / ortam seçimi (deneysel)
+• Müzik çalar: dosyalar için yankı ve kompresör
+• De-esser ve A/B karşılaştırma
+• Analog Sıcak preseti
+• 33 bant EQ yana kaydırma ve 3D ses yönü düzeltmeleri
+
 NE YAPAR
 • 33 bant grafik EQ ve hazır profiller
 • 8 kanallı stüdyo mikser
-• Preamp, otomatik headroom, kompresör ve sınırlayıcı
+• Preamp, otomatik headroom, 3 bant kompresör ve sınırlayıcı
+• Ekler: de-esser, A/B ve yerel dosya için müzik çalar
 • Kendi presetleriniz, denge, bas ve sahne, AutoEQ, uyku zamanlayıcı
 • Bluetooth codec bilgisi
 
@@ -27,7 +36,9 @@ Başlat'a basınca arka plan servisi, telefonun genel ses çıkışına Android'
 SINIRLAR
 • Kullandığı genel çıkış yöntemi Android'de eskimiş sayılır; her uygulamada çalışmayabilir.
 • Bas ve sahne efekti her telefonda desteklenmez.
-• Depodaki C++ DSP modülleri henüz uygulamaya bağlı değildir.
+• Yankı diğer uygulamaların sesinde her telefonda duyulmaz.
+• Müzik çalar yalnızca telefondaki dosyaları çalar ve arka planda çalışmaz.
+• HRTF 3D ses yalnızca test ekranında çalışır.
 • Ses ölçümü yapılmaz.
 
 Yüksek ses seviyesi işitmenize zarar verebilir.
