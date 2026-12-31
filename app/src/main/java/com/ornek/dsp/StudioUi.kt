@@ -133,7 +133,8 @@ class StudioUi(private val activity: Activity, private val prefs: SharedPreferen
         info.addView(text("Limiter: ${if (prefs.getBoolean("limiter", true)) "Açık" else "Kapalı"}",
             14f, Color.WHITE))
         val comp = Dynamics.LEVELS[prefs.getInt("comp", 0).coerceIn(0, 2)]
-        info.addView(text("3 Bant Kompresör: $comp", 14f, Color.WHITE))
+        val compName = if (prefs.getBoolean("comp_custom", false)) "Elle ayar" else comp
+        info.addView(text("3 Bant Kompresör: $compName", 14f, Color.WHITE))
     }
 
     private fun equalizer(p: LinearLayout) {
@@ -204,7 +205,31 @@ class StudioUi(private val activity: Activity, private val prefs: SharedPreferen
 
     private fun dynamics(p: LinearLayout) {
         val comp = card(p, "3 Bant Kompresör")
-        choices(comp, Dynamics.LEVELS, "comp")
+        val custom = prefs.getBoolean("comp_custom", false)
+        toggle(comp, "Elle ayar", custom, Color.WHITE) {
+            save { putBoolean("comp_custom", it) }
+            render()
+        }
+        if (!custom) choices(comp, Dynamics.LEVELS, "comp")
+        else Dynamics.GROUPS.forEachIndexed { g, name ->
+            val band = card(p, "$name bandı")
+            slider(band, "Eşik", "cthr$g", -48, 0, 0, "dB")
+            slider(band, "Oran", "cratio$g", 1, 10, 1, ":1")
+            slider(band, "Atak", "catt$g", 1, 100, 10, "ms")
+            slider(band, "Bırakma", "crel$g", 20, 500, 120, "ms")
+            slider(band, "Kazanç", "cgain$g", 0, 12, 0, "dB")
+        }
+        val echo = card(p, "Yankı / Ortam (deneysel)")
+        val room = prefs.getInt("reverb", 0)
+        Dynamics.REVERBS.withIndex().chunked(3).forEach { line ->
+            val row = LinearLayout(activity)
+            line.forEach { (i, name) ->
+                chip(row, name, i == room) { save { putInt("reverb", i) }; render() }
+            }
+            echo.addView(row)
+        }
+        echo.addView(text("Bazı telefonlarda diğer uygulamaların sesinde duyulmaz.", 12f, DIM))
+        if (DspService.note.isNotEmpty()) echo.addView(text(DspService.note, 12f, DIM))
         val limiter = card(p, "Limiter")
         val on = prefs.getBoolean("limiter", true)
         toggle(limiter, "Sınırlayıcı", on, Color.WHITE) { save { putBoolean("limiter", it) }; render() }
@@ -302,6 +327,26 @@ class StudioUi(private val activity: Activity, private val prefs: SharedPreferen
             chip(row, name, i == current) { save { putInt(key, i) }; render() }
         }
         parent.addView(row)
+    }
+
+    private fun slider(parent: LinearLayout, name: String, key: String,
+                       min: Int, max: Int, start: Int, unit: String) {
+        val value = prefs.getInt(key, start).coerceIn(min, max)
+        val label = text("$name: $value $unit", 13f, Color.WHITE)
+        val bar = SeekBar(activity)
+        bar.max = max - min
+        bar.progress = value - min
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, n: Int, user: Boolean) {
+                label.text = "$name: ${n + min} $unit"
+            }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {
+                save { putInt(key, s.progress + min) }
+            }
+        })
+        parent.addView(label)
+        parent.addView(bar)
     }
 
     private fun toggle(parent: LinearLayout, name: String, on: Boolean, color: Int,

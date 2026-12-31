@@ -7,6 +7,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
 import android.os.Handler
 import android.os.IBinder
@@ -17,6 +18,7 @@ class DspService : Service() {
     private var dsp: DynamicsProcessing? = null
     private var bass: BassBoost? = null
     private var virt: Virtualizer? = null
+    private var reverb: PresetReverb? = null
     private val handler = Handler(Looper.getMainLooper())
     private val sleep = Runnable { stopSelf() }
     private var watching = false
@@ -103,24 +105,31 @@ class DspService : Service() {
         }
         val c = Dynamics.comp(p.getInt("comp", 0))
         val deEss = p.getBoolean("deess", false)
+        val custom = p.getBoolean("comp_custom", false)
         for (i in Dynamics.CUTOFFS.indices) {
+            val g = Dynamics.group(i)
+            val band = if (!custom) c else Dynamics.Comp(true,
+                p.getInt("cratio$g", 1).toFloat(), p.getInt("cthr$g", 0).toFloat(),
+                p.getInt("cgain$g", 0).toFloat())
+            val attack = if (custom) p.getInt("catt$g", 10).toFloat() else Dynamics.ATTACK[i]
+            val release = if (custom) p.getInt("crel$g", 120).toFloat() else Dynamics.RELEASE[i]
             val ess = deEss && i == Dynamics.DEESS_BAND
-            val b = if (ess) Dynamics.DEESS else c
+            val b = if (ess) Dynamics.DEESS else band
             // Kompresör açıksa de-esser bandı da aynı makyaj kazancını korur
             fx.setMbcBandAllChannelsTo(i, DynamicsProcessing.MbcBand(
                 b.on, Dynamics.CUTOFFS[i],
-                if (ess) 1f else Dynamics.ATTACK[i], if (ess) 60f else Dynamics.RELEASE[i],
-                b.ratio, b.threshold, 6f, -90f, 1f, 0f, c.makeup))
+                if (ess) 1f else attack, if (ess) 60f else release,
+                b.ratio, b.threshold, 6f, -90f, 1f, 0f, band.makeup))
         }
         fx.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(
             true, p.getBoolean("limiter", true), 0, 1f, 60f, 10f,
             Dynamics.ceiling(p.getInt("ceiling", 0)), 0f))
         fx.enabled = true
-        extras(p.getInt("bass", 0), p.getInt("virt", 0))
+        extras(p.getInt("bass", 0), p.getInt("virt", 0), p.getInt("reverb", 0))
     }
 
     // Bas ve sahne efektleri her telefonda desteklenmez; hata ana EQ'yu durdurmaz
-    private fun extras(b: Int, v: Int) {
+    private fun extras(b: Int, v: Int, r: Int) {
         val failed = mutableListOf<String>()
         try {
             if (b > 0 || bass != null) {
@@ -136,6 +145,13 @@ class DspService : Service() {
                 fx.enabled = v > 0
             }
         } catch (e: RuntimeException) { failed += "sahne genişletme" }
+        try {
+            if (r > 0 || reverb != null) {
+                val fx = reverb ?: PresetReverb(0, 0).also { reverb = it }
+                if (r > 0) fx.preset = r.toShort()
+                fx.enabled = r > 0
+            }
+        } catch (e: RuntimeException) { failed += "yankı" }
         note = if (failed.isEmpty()) "" else "Bu telefonda kurulamadı: ${failed.joinToString()}"
     }
 
@@ -159,6 +175,7 @@ class DspService : Service() {
         dsp?.release()
         bass?.release()
         virt?.release()
+        reverb?.release()
         dsp = null
         active = false
         super.onDestroy()
