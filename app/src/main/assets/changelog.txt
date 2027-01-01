@@ -1,3 +1,5 @@
+• Yatay ekran: menü solda, EQ sürgüleri daha uzun
+• EQ dB yazıları sürgülerle hizalandı
 • Uygulama içinden otomatik güncelleme
 • Hakkında ekranında sürüm ve güncelleme bilgisi
 • Bütün ekranlarda ortak koyu stüdyo teması
