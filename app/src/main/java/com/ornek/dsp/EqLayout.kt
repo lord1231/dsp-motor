@@ -1,5 +1,8 @@
 package com.ornek.dsp
 
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.view.Gravity
 import android.view.View
@@ -8,19 +11,19 @@ import android.widget.*
 
 /** Çizilen ekranı düzenler: dB yazılarını hizalar, yatayda menüyü sola alır. */
 object EqLayout {
-    fun attach(root: LinearLayout) {
+    fun attach(root: LinearLayout, refresh: () -> Unit) {
         root.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
             override fun onChildViewAdded(parent: View?, child: View?) {
                 // StudioUi önce sayfayı, sonra menüyü ekler
                 if (root.childCount == 2 && root.orientation == LinearLayout.VERTICAL) {
-                    root.post { arrange(root) }
+                    root.post { arrange(root, refresh) }
                 }
             }
             override fun onChildViewRemoved(parent: View?, child: View?) {}
         })
     }
 
-    private fun arrange(root: LinearLayout) {
+    private fun arrange(root: LinearLayout, refresh: () -> Unit) {
         if (root.childCount != 2 || root.orientation != LinearLayout.VERTICAL) return
         val scroll = root.getChildAt(0) as? ScrollView ?: return
         val page = scroll.getChildAt(0) as? LinearLayout ?: return
@@ -28,6 +31,8 @@ object EqLayout {
         val d = root.resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
         val wide = root.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+        addCompButtons(page, refresh)
 
         // EQ paneli: içinde yana kayan bant listesi olan kart
         var panel: LinearLayout? = null
@@ -91,5 +96,48 @@ object EqLayout {
         }
         row.removeViewAt(0)
         row.addView(labels, 0, LinearLayout.LayoutParams(dp(34), dp(37) + fader))
+    }
+
+    /** Dinamik sekmesindeki kompresör kartına Hazır ayarlar ve Sıfırla ekler. */
+    private fun addCompButtons(page: LinearLayout, refresh: () -> Unit) {
+        val card = (0 until page.childCount).mapNotNull { page.getChildAt(it) as? LinearLayout }
+            .firstOrNull { (it.getChildAt(0) as? TextView)?.text?.toString() == "3 Bant Kompresör" }
+            ?: return
+        val context = page.context
+        val prefs = context.getSharedPreferences("eq", Context.MODE_PRIVATE)
+        fun done() {
+            if (DspService.active) {
+                context.startForegroundService(Intent(context, DspService::class.java))
+            }
+            refresh()
+        }
+        val row = LinearLayout(context)
+        fun button(name: String, action: () -> Unit) {
+            val b = Button(context)
+            b.text = name
+            b.setOnClickListener { action() }
+            row.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        button("Hazır ayarlar") {
+            val current = CompPresets.ALL.indexOfFirst { preset ->
+                prefs.getBoolean("comp_custom", false) &&
+                    preset.values().all { (key, v) -> prefs.getInt(key, Int.MIN_VALUE) == v }
+            }
+            AlertDialog.Builder(context).setTitle("Kompresör ayarı seçin")
+                .setSingleChoiceItems(CompPresets.ALL.map { it.name }.toTypedArray(), current) { dialog, i ->
+                    val editor = prefs.edit().putBoolean("comp_custom", true)
+                    CompPresets.ALL[i].values().forEach { (key, v) -> editor.putInt(key, v) }
+                    editor.apply()
+                    dialog.dismiss()
+                    done()
+                }.setNegativeButton("Vazgeç", null).show()
+        }
+        button("Sıfırla") {
+            val editor = prefs.edit().putBoolean("comp_custom", false).putInt("comp", 0)
+            CompPresets.ALL[0].values().keys.forEach { editor.remove(it) }
+            editor.apply()
+            done()
+        }
+        card.addView(row, 1)
     }
 }

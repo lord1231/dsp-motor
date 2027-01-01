@@ -1,3 +1,4 @@
+• Kompresör: 10 hazır ayar ve Sıfırla düğmesi
 • Yatay ekran: menü solda, EQ sürgüleri daha uzun
 • EQ dB yazıları sürgülerle hizalandı
 • Uygulama içinden otomatik güncelleme
