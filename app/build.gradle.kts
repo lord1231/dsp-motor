@@ -2,6 +2,9 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+// GitHub her derlemede büyüyen bir numara verir; yerelde 2 kalır
+val buildNumber = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 2
+
 android {
     namespace = "com.ornek.dsp"
     compileSdk = 35
@@ -10,8 +13,8 @@ android {
         applicationId = "com.ornek.dsp"
         minSdk = 33
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = buildNumber
+        versionName = "2.$buildNumber"
         externalNativeBuild {
             cmake { cppFlags += listOf("-std=c++17", "-O3") }
         }

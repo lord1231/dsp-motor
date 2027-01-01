@@ -1,0 +1,5 @@
+• Uygulama içinden otomatik güncelleme
+• Hakkında ekranında sürüm ve güncelleme bilgisi
+• Bütün ekranlarda ortak koyu stüdyo teması
+• Dinamik: elle 3 bant kompresör ve deneysel yankı
+• Müzik çalar, de-esser, A/B ve Analog Sıcak preseti
