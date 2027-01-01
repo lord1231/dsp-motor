@@ -60,7 +60,8 @@ object Updater {
                 val params = PackageInstaller.SessionParams(
                     PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setAppPackageName(context.packageName)
-                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                // Sessiz kurulum bazı telefonlarda yarıda kalıyor; her zaman onay istenir
+                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
                 val id = installer.createSession(params)
                 installer.openSession(id).use { session ->
                     session.openWrite("apk", 0, -1).use { out ->
