@@ -13,6 +13,7 @@ class MainActivity : Activity() {
         requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
         ui = StudioUi(this, getSharedPreferences("eq", MODE_PRIVATE))
         setContentView(ui.view)
+        if (savedInstanceState == null) Updater.check(this)
     }
 
     override fun onResume() {

@@ -10,15 +10,6 @@ DSP Motor, Android için kişisel kullanıma yönelik bir ses ekolayzırıdır.
 KİM YAPTI
 Proje sahibi: lord1231. Kodlama yapay zekâ desteğiyle (Claude ve ChatGPT) yapıldı.
 
-SON DEĞİŞİKLİKLER (Ocak 2027)
-• Bütün ekranlarda ortak koyu stüdyo teması
-• Dinamik: bas, orta, tiz için elle kompresör ayarı
-• Dinamik: yankı / ortam seçimi (deneysel)
-• Müzik çalar: dosyalar için yankı ve kompresör
-• De-esser ve A/B karşılaştırma
-• Analog Sıcak preseti
-• 33 bant EQ yana kaydırma ve 3D ses yönü düzeltmeleri
-
 NE YAPAR
 • 33 bant grafik EQ ve hazır profiller
 • 8 kanallı stüdyo mikser
@@ -45,11 +36,16 @@ SINIRLAR
 Yüksek ses seviyesi işitmenize zarar verebilir.
 """.trim()
 
+    // Aynı dosya yayın notu olarak da kullanılır
+    private fun changes(activity: Activity) =
+        activity.assets.open("changelog.txt").bufferedReader().use { it.readText().trim() }
+
     fun show(activity: Activity) {
         val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
         AlertDialog.Builder(activity)
             .setTitle("DSP Motor ${info.versionName}")
-            .setMessage(TEXT)
+            .setMessage("Sürüm: ${info.versionName} (yapı ${info.longVersionCode})\n\n" +
+                "BU SÜRÜMDE\n${changes(activity)}\n\n$TEXT")
             .setPositiveButton("Tamam", null)
             .setNeutralButton("Sistem bilgisi") { _, _ -> Stats.show(activity) }
             .show()
