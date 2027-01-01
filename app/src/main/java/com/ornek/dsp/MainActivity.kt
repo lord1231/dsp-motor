@@ -12,6 +12,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.rgb(6, 12, 22)
         requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
         ui = StudioUi(this, getSharedPreferences("eq", MODE_PRIVATE))
+        EqLayout.attach(ui.view)
         setContentView(ui.view)
         if (savedInstanceState == null) Updater.check(this)
     }
