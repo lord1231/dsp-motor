@@ -1,3 +1,4 @@
+• Güncelleme penceresine "Tarayıcıdan indir" seçeneği
 • Güncelleme kurulmadan önce her zaman onay penceresi açılır
 • Kompresör: 10 hazır ayar ve Sıfırla düğmesi
 • Yatay ekran: menü solda, EQ sürgüleri daha uzun

@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.net.Uri
 import android.widget.Toast
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -39,6 +40,10 @@ object Updater {
                     AlertDialog.Builder(activity).setTitle("Yeni sürüm: $title")
                         .setMessage(notes)
                         .setPositiveButton("Güncelle") { _, _ -> install(activity.applicationContext, url) }
+                        .setNeutralButton("Tarayıcıdan indir") { _, _ ->
+                            // Uygulama içi kurulumu engelleyen telefonlar için
+                            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
                         .setNegativeButton("Sonra", null).show()
                 }
             } catch (e: Exception) {
